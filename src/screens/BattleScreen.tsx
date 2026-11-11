@@ -1,0 +1,340 @@
+// Battle screen: wires the pure engine (src/game) to the Skia renderer (src/render)
+// and the RN UI (src/ui). Holds no game rules itself.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import type { SkTypeface } from "@shopify/react-native-skia";
+import { createWorld, grantGold, toggleInfiniteGold, togglePause, toggleSpeed } from "../game/engine/world";
+import * as economy from "../game/engine/economy";
+import { isAlive } from "../game/engine/combat";
+import { MONSTERS } from "../game/config/monsters";
+import { TIER_NAMES } from "../game/config/wall";
+import { loadGame, saveGame } from "../game/save";
+import type { GameEvent, World } from "../game/types";
+import { loadImageBank, loadTypeface, type ImageBank } from "../render/images";
+import { fonts as fontFiles } from "../assets/manifest";
+import { BattleCanvas } from "../runtime/BattleCanvas";
+import { playBgm, playSfx } from "../runtime/sound";
+import { HUD, type HudState } from "../ui/HUD";
+import { UpgradePanel, type PanelTab } from "../ui/UpgradePanel";
+import { Banner, type BannerData } from "../ui/Banner";
+import { NineSlice } from "../ui/NineSlice";
+import { kit } from "../ui/kit";
+import { colors, fonts } from "../ui/theme";
+
+const PANEL_HEIGHT_RATIO = 0.38;
+const BOTTOM_BAR_H = 52;
+const PANEL_MIN_H = 176;
+
+function snapshot(w: World): HudState {
+  return {
+    gold: w.save.gold,
+    wave: w.wave,
+    phase: w.phase,
+    phaseTime: w.phaseTime,
+    wallHp: w.wallHp,
+    wallMax: w.layout.maxHp,
+    gateHp: w.gateHp,
+    gateMax: w.layout.gateMaxHp,
+    tier: w.save.wall.tier,
+    bestWave: w.save.bestWave,
+    speed: w.speed,
+    paused: w.paused,
+    remaining: w.spawnQueue.length + w.monsters.filter(isAlive).length,
+    infiniteGold: w.devInfiniteGold,
+  };
+}
+
+export default function BattleScreen() {
+  const { width, height } = useWindowDimensions();
+  const [ready, setReady] = useState<{ world: World; bank: ImageBank; typeface: SkTypeface | null } | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [hud, setHud] = useState<HudState | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [tab, setTab] = useState<PanelTab>("units");
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const [banner, setBanner] = useState<BannerData | null>(null);
+  const [, setVersion] = useState(0);
+  const lastHud = useRef(0);
+  const lastSave = useRef(0);
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── load ──
+  useEffect(() => {
+    let alive = true;
+    Promise.all([loadGame(), loadImageBank((d, t) => alive && setProgress(d / t)), loadTypeface(fontFiles.bold)]).then(([save, bank, typeface]) => {
+      if (!alive) return;
+      const world = createWorld(save);
+      // Dev-only handle for browser-driven testing (e.g. granting gold from the console).
+      if (__DEV__) Object.assign(globalThis, { __gd: world, __gdEco: economy });
+      setReady({ world, bank, typeface });
+      setHud(snapshot(world));
+    });
+    playBgm("field");
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Persist when backgrounded and on leave.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active" && ready) saveGame(ready.world.save);
+    });
+    return () => {
+      sub.remove();
+      if (ready) saveGame(ready.world.save);
+    };
+  }, [ready]);
+
+  const showBanner = useCallback((b: Omit<BannerData, "id">, ms = 1800) => {
+    if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    setBanner({ ...b, id: Date.now() });
+    bannerTimer.current = setTimeout(() => setBanner(null), ms);
+  }, []);
+
+  const handleEvents = useCallback(
+    (w: World, events: GameEvent[]) => {
+      for (const e of events) {
+        switch (e.type) {
+          case "waveStart":
+            if (!e.boss) showBanner({ title: `웨이브 ${e.wave}`, tone: "wave" }, 1300);
+            playBgm(e.boss ? "boss" : "field");
+            break;
+          case "bossAppear":
+            showBanner({ title: `${MONSTERS[e.kind].name} 출현!`, sub: "보스를 쓰러뜨리면 체크포인트가 저장돼요", tone: "boss" }, 2400);
+            playSfx("boss", 0.8);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+            break;
+          case "waveCleared":
+            showBanner({ title: "웨이브 클리어!", sub: `+${e.reward}G`, tone: "clear" }, 1600);
+            playSfx("clear", 0.6);
+            break;
+          case "bossDefeated":
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            break;
+          case "defeated":
+            showBanner({ title: "성벽이 무너졌다…", sub: `웨이브 ${e.checkpoint}부터 다시 도전! 성벽을 강화해 보세요`, tone: "defeat" }, 2800);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+            break;
+          case "evolve":
+            showBanner({ title: `${TIER_NAMES[e.tier]}(으)로 진화!`, tone: "evolve" }, 2000);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            break;
+          case "hit":
+            playSfx(e.crit ? "crit" : "hit", e.crit ? 0.5 : 0.25);
+            break;
+          case "explode":
+            playSfx("crit", 0.35);
+            break;
+          case "wallHit":
+            playSfx("toggle", 0.2);
+            break;
+        }
+      }
+      const now = Date.now();
+      if (now - lastHud.current > 120) {
+        lastHud.current = now;
+        setHud(snapshot(w));
+      }
+      if (w.dirty && now - lastSave.current > 4000) {
+        lastSave.current = now;
+        w.dirty = false;
+        saveGame(w.save);
+      }
+    },
+    [showBanner],
+  );
+
+  const act = useCallback(
+    (fn: (w: World) => boolean, sound?: "levelup" | "toggle") => {
+      if (!ready) return;
+      if (fn(ready.world)) {
+        if (sound) playSfx(sound, 0.6);
+        Haptics.selectionAsync().catch(() => {});
+        setHud(snapshot(ready.world));
+        setVersion((v) => v + 1);
+      }
+    },
+    [ready],
+  );
+
+  const onTapWorld = useCallback(
+    (x: number, y: number) => {
+      if (!ready) return;
+      const w = ready.world;
+      let best: { id: string; d: number } | null = null;
+      for (const s of w.layout.slots) {
+        const d = Math.hypot(s.x - x, s.y + 30 - y);
+        if (d < 42 && (!best || d < best.d)) best = { id: s.id, d };
+      }
+      if (!best) return;
+      if (moving) {
+        if (economy.swapSlots(w, moving, best.id)) playSfx("toggle", 0.5);
+        setMoving(null);
+        setSelectedSlot(best.id);
+        setVersion((v) => v + 1);
+        return;
+      }
+      playSfx("click", 0.4);
+      setSelectedSlot(best.id);
+      setTab("units");
+      setPanelOpen(true);
+    },
+    [ready, moving],
+  );
+
+  if (!ready || !hud) {
+    return (
+      <View style={[styles.root, styles.loading]}>
+        <ActivityIndicator color={colors.cream} />
+        <Text style={styles.loadingText}>성벽을 세우는 중… {Math.round(progress * 100)}%</Text>
+      </View>
+    );
+  }
+
+  // At least PANEL_MIN_H so the cards fit on short landscape phones (~360-400pt tall).
+  const panelH = panelOpen ? Math.max(PANEL_MIN_H, Math.round(height * PANEL_HEIGHT_RATIO)) : BOTTOM_BAR_H;
+  const sceneH = height - panelH + 18; // panel art overlaps the dirt a little
+  const viewport = { width, height: sceneH, topInset: 58, groundBand: Math.max(36, sceneH * 0.14) };
+  const w = ready.world;
+
+  return (
+    <View style={styles.root}>
+      <View style={{ height: sceneH }}>
+        <BattleCanvas
+          world={w}
+          bank={ready.bank}
+          typeface={ready.typeface}
+          viewport={viewport}
+          drawOptions={{ showSlots: panelOpen && tab === "units", selectedSlot }}
+          onFrame={handleEvents}
+          onTapWorld={onTapWorld}
+        />
+        <View style={styles.hud} pointerEvents="box-none">
+          <HUD
+            hud={hud}
+            onSpeed={() => {
+              toggleSpeed(w);
+              setHud(snapshot(w));
+            }}
+            onPause={() => {
+              togglePause(w);
+              setHud(snapshot(w));
+            }}
+            onHome={() => {
+              saveGame(w.save);
+              router.back();
+            }}
+          />
+          {__DEV__ && (
+            <View style={styles.devRow}>
+              <Text style={styles.devTag}>DEV</Text>
+              <Pressable
+                style={styles.devBtn}
+                onPress={() => {
+                  grantGold(w, 100_000);
+                  setHud(snapshot(w));
+                  setVersion((v) => v + 1);
+                }}
+              >
+                <Text style={styles.devBtnText}>+100K</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.devBtn, hud.infiniteGold && styles.devBtnOn]}
+                onPress={() => {
+                  toggleInfiniteGold(w);
+                  setHud(snapshot(w));
+                  setVersion((v) => v + 1);
+                }}
+              >
+                <Text style={styles.devBtnText}>무한 {hud.infiniteGold ? "ON" : "OFF"}</Text>
+              </Pressable>
+            </View>
+          )}
+          {hud.phase === "prep" && (
+            <View style={styles.prepTag} pointerEvents="none">
+              <Text style={styles.prepText}>다음 웨이브까지 {Math.max(0, Math.ceil(4 - hud.phaseTime))}초 · 지금 강화하세요!</Text>
+            </View>
+          )}
+        </View>
+        {banner && <Banner banner={banner} />}
+        {hud.paused && (
+          <View style={styles.pauseVeil} pointerEvents="none">
+            <Text style={styles.pauseText}>일시정지</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={[styles.bottom, { height: panelH }]}>
+        {panelOpen ? (
+          <UpgradePanel
+            world={w}
+            tab={tab}
+            onTab={(t) => {
+              setTab(t);
+              setMoving(null);
+            }}
+            selectedSlot={selectedSlot}
+            onSelectSlot={setSelectedSlot}
+            moving={moving}
+            onMove={setMoving}
+            act={act}
+            onClose={() => {
+              setPanelOpen(false);
+              setSelectedSlot(null);
+              setMoving(null);
+            }}
+          />
+        ) : (
+          <View style={styles.bar}>
+            <NineSlice slice={kit.panelBrown} scale={0.4} />
+            {(
+              [
+                ["units", "유닛 소환"],
+                ["wall", "성벽 강화"],
+                ["floors", "층 확장"],
+                ["facilities", "방어시설"],
+              ] as const
+            ).map(([id, label]) => (
+              <Pressable
+                key={id}
+                style={styles.barBtn}
+                onPress={() => {
+                  playSfx("click", 0.4);
+                  setTab(id);
+                  setPanelOpen(true);
+                }}
+              >
+                <NineSlice slice={kit.buttonCream} scale={0.32} />
+                <Text style={styles.barText}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.appBackground },
+  loading: { alignItems: "center", justifyContent: "center", gap: 10 },
+  loadingText: { fontFamily: fonts.bold, color: colors.cream, fontSize: 14 },
+  hud: { ...StyleSheet.absoluteFill },
+  devRow: { position: "absolute", right: 10, top: 48, flexDirection: "row", alignItems: "center", gap: 4 },
+  devTag: { fontFamily: fonts.bold, fontSize: 10, color: "#fff", backgroundColor: "#c8553d", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
+  devBtn: { backgroundColor: "rgba(40,30,25,0.75)", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.4)" },
+  devBtnOn: { backgroundColor: "#3d7a2c", borderColor: "#c9f08a" },
+  devBtnText: { fontFamily: fonts.bold, fontSize: 11, color: "#fff" },
+  prepTag: { alignSelf: "center", marginTop: 6, backgroundColor: "rgba(61,81,58,0.8)", paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12 },
+  prepText: { fontFamily: fonts.bold, color: colors.cream, fontSize: 12 },
+  pauseVeil: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.25)", alignItems: "center", justifyContent: "center" },
+  pauseText: { fontFamily: fonts.bold, color: "#fff", fontSize: 28 },
+  bottom: { marginTop: -18 },
+  bar: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 12, paddingTop: 4 },
+  barBtn: { paddingHorizontal: 18, height: 36, alignItems: "center", justifyContent: "center", paddingBottom: 3 },
+  barText: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
+});

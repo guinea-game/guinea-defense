@@ -1,0 +1,177 @@
+// The ONE place that require()s game art. Metro needs static require() calls, so every
+// asset is listed here with its frame layout and purpose. Paths/origins are documented
+// in docs/ASSETS.md. Anything marked `null` has no art yet and is drawn procedurally.
+import type { EffectKind, MonsterKind, ProjectileKind, UnitKind, WallTier } from "../game/types";
+
+export type Strip = {
+  src: number;
+  frames: number;
+  frameW: number;
+  frameH: number;
+  /** Seconds for one full cycle. */
+  duration: number;
+};
+
+const strip = (src: number, frames: number, frameW = 160, frameH = frameW, duration = 0.65): Strip => ({
+  src,
+  frames,
+  frameW,
+  frameH,
+  duration,
+});
+
+// ── monsters (reused from 기니 키우기, faces left) ─────────────────────────────
+type MonsterSheet = { idle: Strip; hit: Strip; die: Strip };
+const mob = (idle: number, hit: number, die: number, frames = 4, dieFrames = frames, hitFrames = frames): MonsterSheet => ({
+  idle: strip(idle, frames, 160, 160, 0.65),
+  hit: strip(hit, hitFrames, 160, 160, 0.31),
+  die: strip(die, dieFrames, 160, 160, 0.48),
+});
+
+export const monsterSprites: Record<MonsterKind, MonsterSheet> = {
+  slime: mob(require("../../assets/shared/monsters/slime-idle-strip.webp"), require("../../assets/shared/monsters/slime-hit-strip.webp"), require("../../assets/shared/monsters/slime-die-strip.webp"), 5),
+  carrot: mob(require("../../assets/shared/monsters/carrot-rabbit-idle-strip.webp"), require("../../assets/shared/monsters/carrot-rabbit-hit-strip.webp"), require("../../assets/shared/monsters/carrot-rabbit-die-strip.webp")),
+  potato: mob(require("../../assets/shared/monsters/little-potato-idle-strip.webp"), require("../../assets/shared/monsters/little-potato-hit-strip.webp"), require("../../assets/shared/monsters/little-potato-die-strip.webp")),
+  mushroom: mob(require("../../assets/shared/monsters/mushroom-idle-strip.webp"), require("../../assets/shared/monsters/mushroom-hit-strip.webp"), require("../../assets/shared/monsters/mushroom-die-strip.webp"), 5),
+  chick: mob(require("../../assets/shared/monsters/chick-egg-idle-strip.webp"), require("../../assets/shared/monsters/chick-egg-hit-strip.webp"), require("../../assets/shared/monsters/chick-egg-die-strip.webp")),
+  beetle: mob(require("../../assets/shared/monsters/armor-beetle-idle-strip.webp"), require("../../assets/shared/monsters/armor-beetle-hit-strip.webp"), require("../../assets/shared/monsters/armor-beetle-die-strip.webp")),
+  bee: mob(require("../../assets/shared/monsters/bee-idle-strip.webp"), require("../../assets/shared/monsters/bee-hit-strip.webp"), require("../../assets/shared/monsters/bee-die-strip.webp")),
+  bossPotato: mob(require("../../assets/shared/monsters/boss-potato-idle-strip.webp"), require("../../assets/shared/monsters/boss-potato-hit-strip.webp"), require("../../assets/shared/monsters/boss-potato-die-strip.webp")),
+  bossCarrot: mob(require("../../assets/shared/monsters/boss-carrot-giant-idle-strip.webp"), require("../../assets/shared/monsters/boss-carrot-giant-hit-strip.webp"), require("../../assets/shared/monsters/boss-carrot-giant-die-strip.webp")),
+  bossMushroom: mob(require("../../assets/shared/monsters/boss-mushroom-idle-strip.webp"), require("../../assets/shared/monsters/boss-mushroom-hit-strip.webp"), require("../../assets/shared/monsters/boss-mushroom-die-strip.webp")),
+  bossSlime: mob(require("../../assets/shared/monsters/boss-slime-idle-strip.webp"), require("../../assets/shared/monsters/boss-slime-hit-strip.webp"), require("../../assets/shared/monsters/boss-slime-die-strip.webp"), 4, 5, 5),
+  bossChick: mob(require("../../assets/shared/monsters/boss-chick-idle-strip.webp"), require("../../assets/shared/monsters/boss-chick-hit-strip.webp"), require("../../assets/shared/monsters/boss-chick-die-strip.webp")),
+};
+
+// ── defenders (generated with Higgsfield from the base guinea, faces right) ────
+// Source grids + prompts: docs/ASSETS.md. Cut by tools/process-sheet.mjs.
+type UnitSheet = { idle: Strip; attack: Strip; walk?: Strip; cheer?: Strip };
+const U = (src: number, duration: number) => strip(src, 4, 160, 160, duration);
+export const unitSprites: Record<UnitKind, UnitSheet> = {
+  archer: {
+    idle: U(require("../../assets/defense/units/archer/archer-idle-strip.webp"), 0.8),
+    attack: U(require("../../assets/defense/units/archer/archer-attack-strip.webp"), 0.36),
+    cheer: U(require("../../assets/defense/units/archer/archer-cheer-strip.webp"), 0.6),
+  },
+  cannoneer: {
+    idle: U(require("../../assets/defense/units/cannoneer/cannoneer-idle-strip.webp"), 0.8),
+    attack: U(require("../../assets/defense/units/cannoneer/cannoneer-attack-strip.webp"), 0.4),
+    cheer: U(require("../../assets/defense/units/cannoneer/cannoneer-cheer-strip.webp"), 0.6),
+  },
+  mage: {
+    idle: U(require("../../assets/defense/units/mage/mage-idle-strip.webp"), 0.8),
+    attack: U(require("../../assets/defense/units/mage/mage-attack-strip.webp"), 0.4),
+    cheer: U(require("../../assets/defense/units/mage/mage-cheer-strip.webp"), 0.6),
+  },
+  knight: {
+    idle: U(require("../../assets/defense/units/knight/knight-idle-strip.webp"), 0.8),
+    walk: U(require("../../assets/defense/units/knight/knight-walk-strip.webp"), 0.5),
+    attack: U(require("../../assets/defense/units/knight/knight-attack-strip.webp"), 0.32),
+  },
+};
+
+// ── effects (pixelfx exports from 기니 키우기) ─────────────────────────────────
+export const effectSprites: Partial<Record<EffectKind, Strip>> = {
+  hit: strip(require("../../assets/shared/effects/carrot-impact-strip.webp"), 28, 128, 88, 0.4),
+  magicHit: strip(require("../../assets/shared/effects/witch-hit-arcane-strip.webp"), 16, 136, 136, 0.4),
+  coin: strip(require("../../assets/shared/effects/coin-spin-strip.webp"), 48, 56, 56, 0.9),
+  bossBurst: strip(require("../../assets/shared/effects/mini-boss-burst-strip.webp"), 28, 216, 216, 0.95),
+  explosion: strip(require("../../assets/shared/effects/execute-burst-strip.webp"), 28, 216, 136, 0.6),
+};
+
+export const projectileSprites: Partial<Record<ProjectileKind, Strip>> = {
+  orb: strip(require("../../assets/shared/effects/witch-orb-arcane-strip.webp"), 24, 144, 144, 0.8),
+};
+
+// ── wall parts (Higgsfield sheets cut by tools/extract-parts.mjs; missing → procedural) ──
+export type WallPart = "floor" | "battlement" | "plinth" | "gate" | "tower" | "turret" | "cannon" | "banner";
+export const wallParts: Record<WallTier, Partial<Record<WallPart, number>>> = {
+  0: {
+    floor: require("../../assets/defense/wall/wood/floor.webp"),
+    battlement: require("../../assets/defense/wall/wood/battlement.webp"),
+    plinth: require("../../assets/defense/wall/wood/plinth.webp"),
+    gate: require("../../assets/defense/wall/wood/gate.webp"),
+    tower: require("../../assets/defense/wall/wood/tower.webp"),
+    turret: require("../../assets/defense/wall/wood/turret.webp"),
+    cannon: require("../../assets/defense/wall/wood/cannon.webp"),
+    banner: require("../../assets/defense/wall/wood/banner.webp"),
+  },
+  1: {
+    floor: require("../../assets/defense/wall/stone/floor.webp"),
+    battlement: require("../../assets/defense/wall/stone/battlement.webp"),
+    plinth: require("../../assets/defense/wall/stone/plinth.webp"),
+    gate: require("../../assets/defense/wall/stone/gate.webp"),
+    tower: require("../../assets/defense/wall/stone/tower.webp"),
+    turret: require("../../assets/defense/wall/stone/turret.webp"),
+    cannon: require("../../assets/defense/wall/stone/cannon.webp"),
+    banner: require("../../assets/defense/wall/stone/banner.webp"),
+  },
+  2: {
+    floor: require("../../assets/defense/wall/fortress/floor.webp"),
+    battlement: require("../../assets/defense/wall/fortress/battlement.webp"),
+    plinth: require("../../assets/defense/wall/fortress/plinth.webp"),
+    gate: require("../../assets/defense/wall/fortress/gate.webp"),
+    tower: require("../../assets/defense/wall/fortress/tower.webp"),
+    turret: require("../../assets/defense/wall/fortress/turret.webp"),
+    cannon: require("../../assets/defense/wall/fortress/cannon.webp"),
+    banner: require("../../assets/defense/wall/fortress/banner.webp"),
+  },
+  3: {
+    floor: require("../../assets/defense/wall/gold/floor.webp"),
+    battlement: require("../../assets/defense/wall/gold/battlement.webp"),
+    plinth: require("../../assets/defense/wall/gold/plinth.webp"),
+    gate: require("../../assets/defense/wall/gold/gate.webp"),
+    tower: require("../../assets/defense/wall/gold/tower.webp"),
+    turret: require("../../assets/defense/wall/gold/turret.webp"),
+    cannon: require("../../assets/defense/wall/gold/cannon.webp"),
+    banner: require("../../assets/defense/wall/gold/banner.webp"),
+  },
+};
+
+// ── whole-fort images per floor count (index = floors - 1). Spec: src/game/config/wallStages.ts ──
+export const wallStages: Partial<Record<WallTier, number[]>> = {
+  0: [
+    require("../../assets/defense/wall/wood/stages/stage1.webp"),
+    require("../../assets/defense/wall/wood/stages/stage2.webp"),
+    require("../../assets/defense/wall/wood/stages/stage3.webp"),
+    require("../../assets/defense/wall/wood/stages/stage4.webp"),
+  ],
+};
+
+/** Front-railing cut-outs per stage and floor ([stage][floor]), from tools/make-all-covers.mts. */
+export const wallStageCovers: Partial<Record<WallTier, number[][]>> = {
+  0: [
+    [require("../../assets/defense/wall/wood/stages/stage1-cover0.webp")],
+    [require("../../assets/defense/wall/wood/stages/stage2-cover0.webp"), require("../../assets/defense/wall/wood/stages/stage2-cover1.webp")],
+    [require("../../assets/defense/wall/wood/stages/stage3-cover0.webp"), require("../../assets/defense/wall/wood/stages/stage3-cover1.webp"), require("../../assets/defense/wall/wood/stages/stage3-cover2.webp")],
+    [require("../../assets/defense/wall/wood/stages/stage4-cover0.webp"), require("../../assets/defense/wall/wood/stages/stage4-cover1.webp"), require("../../assets/defense/wall/wood/stages/stage4-cover2.webp"), require("../../assets/defense/wall/wood/stages/stage4-cover3.webp")],
+  ],
+};
+
+// ── background layers (side view; null → procedural fallback) ─────────────────
+// panorama = sky + distant mountain + village hills + meadow (meadow line at 85% of its height).
+export type BgLayer = "panorama" | "sky" | "far" | "mid" | "ground" | "fore" | "cloud";
+export const backgroundLayers: Partial<Record<BgLayer, number>> = {
+  panorama: require("../../assets/defense/bg/bg-panorama.webp"),
+  ground: require("../../assets/defense/bg/bg-ground.webp"),
+};
+
+export const fonts = {
+  bold: require("../../assets/shared/fonts/Maplestory-Bold.ttf"),
+  light: require("../../assets/shared/fonts/Binggrae.otf"),
+};
+
+/** Every image the battle renderer may draw, deduplicated. */
+export function allImageSources(): number[] {
+  const set = new Set<number>();
+  const add = (s?: Strip) => s && set.add(s.src);
+  Object.values(monsterSprites).forEach((m) => [m.idle, m.hit, m.die].forEach(add));
+  Object.values(unitSprites).forEach((u) => [u.idle, u.attack, u.walk, u.cheer].forEach(add));
+  Object.values(effectSprites).forEach(add);
+  Object.values(projectileSprites).forEach(add);
+  Object.values(wallParts).forEach((parts) => Object.values(parts).forEach((src) => src && set.add(src)));
+  Object.values(wallStages).forEach((list) => list?.forEach((src) => set.add(src)));
+  Object.values(wallStageCovers).forEach((stages) => stages?.forEach((list) => list.forEach((src) => set.add(src))));
+  Object.values(backgroundLayers).forEach((src) => src && set.add(src));
+  return [...set];
+}
