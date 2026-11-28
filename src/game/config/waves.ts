@@ -3,7 +3,6 @@ import { BOSS_ROTATION, MONSTERS } from "./monsters";
 
 export const BOSS_EVERY = 5;
 export const PREP_TIME = 4;
-export const CLEARED_TIME = 2.2;
 export const DEFEATED_TIME = 3;
 
 export function isBossWave(wave: number): boolean {

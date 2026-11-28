@@ -19,9 +19,14 @@ export async function loadGame(): Promise<SaveData> {
         ...base.wall,
         ...parsed.wall,
         facilities: { ...base.wall.facilities, ...parsed.wall?.facilities },
+        banner: { ...base.wall.banner, ...parsed.wall?.banner },
       },
       knights: { ...base.knights, ...parsed.knights },
       slots: parsed.slots ?? base.slots,
+      ingredients: { ...base.ingredients, ...parsed.ingredients },
+      research: { ...base.research, ...parsed.research },
+      expedition: { ...base.expedition, ...parsed.expedition },
+      farm: { ...base.farm, ...parsed.farm, plots: parsed.farm?.plots ?? base.farm.plots },
       version: 1,
     };
   } catch {

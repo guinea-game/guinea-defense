@@ -1,16 +1,6 @@
 import { MONSTERS } from "../config/monsters";
 import { KNIGHT, RANGED, levelMul } from "../config/units";
-import { cannonStats, turretStats } from "../config/wall";
-import {
-  CLEARED_TIME,
-  DEFEATED_TIME,
-  PREP_TIME,
-  buildWave,
-  isBossWave,
-  waveDamageMul,
-  waveHpMul,
-  waveReward,
-} from "../config/waves";
+import { DEFEATED_TIME, PREP_TIME, buildWave, isBossWave, waveDamageMul, waveHpMul, waveReward } from "../config/waves";
 import { DIE_TIME, addEffect, addText, critMul, damageMonster, damageWall, frontMostTarget, isAlive, rollCrit } from "./combat";
 import { fire, stepProjectiles } from "./projectiles";
 import { SPAWN_DISTANCE, knightHomeX } from "./world";
@@ -25,7 +15,6 @@ export function step(w: World, dt: number) {
   stepPhase(w, dt);
   stepMonsters(w, dt);
   stepDefenders(w, dt);
-  stepFacilities(w, dt);
   stepKnights(w, dt);
   stepProjectiles(w, dt);
   stepFx(w, dt);
@@ -39,6 +28,18 @@ function startWave(w: World) {
   w.waveTime = 0;
   w.spawnQueue = buildWave(w.wave);
   w.events.push({ type: "waveStart", wave: w.wave, boss: isBossWave(w.wave) });
+}
+
+/** Leaves the "cleared" phase once the player presses 다음 웨이브. */
+export function advanceWave(w: World): boolean {
+  if (w.phase !== "cleared") return false;
+  w.wave += 1;
+  w.phase = "prep";
+  w.phaseTime = 0;
+  // Between waves: gate fully repaired, wall patched up a bit.
+  w.gateHp = w.layout.gateMaxHp;
+  w.wallHp = Math.min(w.layout.maxHp, w.wallHp + w.layout.maxHp * 0.35);
+  return true;
 }
 
 function spawnMonster(w: World, kind: MonsterKind) {
@@ -88,7 +89,7 @@ function stepPhase(w: World, dt: number) {
         spawnMonster(w, w.spawnQueue.shift()!.kind);
       }
       if (!w.spawnQueue.length && !w.monsters.some(isAlive)) {
-        const reward = waveReward(w.wave);
+        const reward = Math.round(waveReward(w.wave) * w.layout.goldMul);
         w.save.gold += reward;
         w.save.bestWave = Math.max(w.save.bestWave, w.wave);
         if (isBossWave(w.wave)) w.save.checkpointWave = w.wave + 1;
@@ -100,14 +101,7 @@ function stepPhase(w: World, dt: number) {
       break;
     }
     case "cleared":
-      if (w.phaseTime >= CLEARED_TIME) {
-        w.wave += 1;
-        w.phase = "prep";
-        w.phaseTime = 0;
-        // Between waves: gate fully repaired, wall patched up a bit.
-        w.gateHp = w.layout.gateMaxHp;
-        w.wallHp = Math.min(w.layout.maxHp, w.wallHp + w.layout.maxHp * 0.35);
-      }
+      // Waits here until the player presses "다음 웨이브" — see advanceWave().
       break;
     case "defeated":
       if (w.phaseTime >= DEFEATED_TIME) {
@@ -196,7 +190,7 @@ function stepDefenders(w: World, dt: number) {
     const range = def.range * w.layout.rangeMul;
     const target = frontMostTarget(w, slot.x, range, def.canHitFlying);
     if (!target) continue;
-    d.cooldown = def.interval;
+    d.cooldown = def.interval * w.layout.atkSpeedMul;
     d.attackTime = 0;
     const muzzleY = slot.y + 40;
     fire(w, {
@@ -205,41 +199,12 @@ function stepDefenders(w: World, dt: number) {
       fromY: muzzleY,
       target,
       speed: def.projectileSpeed,
-      damage: def.damage * levelMul(d.level),
+      damage: def.damage * levelMul(d.level) * w.layout.dmgMul,
       splash: def.splash,
       canHitFlying: def.canHitFlying,
       slow: def.slow,
     });
     if (d.kind === "cannoneer") addEffect(w, "muzzle", slot.x + 30, muzzleY, 0.25, 0.7);
-  }
-}
-
-function stepFacilities(w: World, dt: number) {
-  const { turret, cannon } = w.layout;
-  const f = w.save.wall.facilities;
-  w.turretAttackTime += dt;
-  w.cannonAttackTime += dt;
-  if (turret && f.turret > 0) {
-    w.turretCooldown -= dt;
-    const s = turretStats(f.turret);
-    const target = w.turretCooldown <= 0 ? frontMostTarget(w, turret.x, s.range * w.layout.rangeMul, true) : null;
-    if (target) {
-      w.turretCooldown = s.interval;
-      w.turretAttackTime = 0;
-      fire(w, { kind: "bolt", fromX: turret.x + 20, fromY: turret.y + 22, target, speed: 900, damage: s.damage, splash: 0, canHitFlying: true });
-    }
-  }
-  if (cannon && f.cannon > 0) {
-    w.cannonCooldown -= dt;
-    const s = cannonStats(f.cannon);
-    const target = w.cannonCooldown <= 0 ? frontMostTarget(w, cannon.x, s.range, false) : null;
-    if (target) {
-      w.cannonCooldown = s.interval;
-      w.cannonAttackTime = 0;
-      fire(w, { kind: "bigShell", fromX: cannon.x + 30, fromY: cannon.y + 8, target, speed: 460, damage: s.damage, splash: s.splash, canHitFlying: false });
-      addEffect(w, "muzzle", cannon.x + 40, cannon.y + 8, 0.3, 1.2);
-      w.shake = Math.max(w.shake, 0.1);
-    }
   }
 }
 
@@ -296,7 +261,7 @@ function stepKnights(w: World, dt: number) {
           k.cooldown = KNIGHT.interval;
           k.attackTime = 0;
           const crit = rollCrit();
-          damageMonster(w, target, KNIGHT.damage * levelMul(k.level) * critMul(crit), crit, 26);
+          damageMonster(w, target, KNIGHT.damage * levelMul(k.level) * w.layout.knightMul * critMul(crit), crit, 26);
           addEffect(w, "hit", k.x + 26, 34, 0.3, 0.6);
         }
       }

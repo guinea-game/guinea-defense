@@ -1,13 +1,14 @@
 // Every gold-spending action. Each returns true on success and leaves the world in a
 // consistent state (layout + unit lists resynced). UI calls these; nothing else mutates save.
 import { KNIGHT, MAX_UNIT_LEVEL, RANGED, unitLevelCost } from "../config/units";
-import { FACILITIES, LEVELS_PER_TIER, TIER_NAMES, facilityCost, floorCost, maxKnights, wallLevelCost } from "../config/wall";
-import { canLevelWall, maxFloors, nextWallLevel } from "../wall/wallModel";
-import { addEffect, addText } from "./combat";
+import { BANNER_COST, FACILITIES, facilityCost, floorCost, maxKnights } from "../config/wall";
+import { maxFloors } from "../wall/wallModel";
+import { addEffect } from "./combat";
 import { syncUnits } from "./world";
-import type { FacilityKind, SaveData, SlotUnitKind, World } from "../types";
+import type { FacilityKind, FlagKind, SaveData, SlotUnitKind, World } from "../types";
 
-function spend(w: World, cost: number): boolean {
+/** Shared by every gold-spending action across economy.ts, lab.ts, kitchen.ts, expedition.ts, farm.ts. */
+export function spend(w: World, cost: number): boolean {
   if (cost <= 0) return false;
   if (w.devInfiniteGold) return true;
   if (w.save.gold < cost) return false;
@@ -42,14 +43,6 @@ export function knightUpgradeCost(save: SaveData): number | null {
   return unitLevelCost(KNIGHT.summonCost, save.knights.level) * Math.max(1, save.knights.count);
 }
 
-export function wallUpgradeCost(save: SaveData): number | null {
-  return canLevelWall(save.wall) ? wallLevelCost(save.wall.tier, save.wall.level) : null;
-}
-
-export function willEvolve(save: SaveData): boolean {
-  return save.wall.level === LEVELS_PER_TIER - 1 && canLevelWall(save.wall);
-}
-
 export function addFloorCost(save: SaveData): number | null {
   return save.wall.floors < maxFloors(save.wall) ? floorCost(save.wall.floors) : null;
 }
@@ -57,8 +50,12 @@ export function addFloorCost(save: SaveData): number | null {
 export function facilityUpgradeCost(save: SaveData, kind: FacilityKind): number | null {
   const lv = save.wall.facilities[kind];
   const def = FACILITIES[kind];
-  if (lv >= def.maxLevel || save.wall.tier < def.unlockTier) return null;
+  if (lv >= def.maxLevel) return null;
   return facilityCost(kind, lv);
+}
+
+export function bannerCost(save: SaveData): number | null {
+  return save.wall.banner.built ? null : BANNER_COST;
 }
 
 // ── actions ──────────────────────────────────────────────────────────────────
@@ -112,22 +109,6 @@ export function upgradeKnights(w: World): boolean {
   return true;
 }
 
-export function upgradeWall(w: World): boolean {
-  const cost = wallUpgradeCost(w.save);
-  if (cost === null || !spend(w, cost)) return false;
-  const { next, evolved } = nextWallLevel(w.save.wall);
-  w.save.wall = next;
-  syncUnits(w);
-  if (evolved) {
-    w.wallHp = w.layout.maxHp; // a new wall material arrives fully built
-    addEffect(w, "evolve", w.layout.width / 2, w.layout.bodyTop / 2, 1.1, 2.2);
-    addText(w, w.layout.width / 2, w.layout.totalHeight + 10, `${TIER_NAMES[next.tier]}!`, "#ffe27a", true);
-    w.shake = Math.max(w.shake, 0.25);
-    w.events.push({ type: "evolve", tier: next.tier });
-  }
-  return true;
-}
-
 export function addFloor(w: World): boolean {
   const cost = addFloorCost(w.save);
   if (cost === null || !spend(w, cost)) return false;
@@ -141,6 +122,23 @@ export function upgradeFacility(w: World, kind: FacilityKind): boolean {
   const cost = facilityUpgradeCost(w.save, kind);
   if (cost === null || !spend(w, cost)) return false;
   w.save.wall = { ...w.save.wall, facilities: { ...w.save.wall.facilities, [kind]: w.save.wall.facilities[kind] + 1 } };
+  syncUnits(w);
+  return true;
+}
+
+export function buildBanner(w: World): boolean {
+  const cost = bannerCost(w.save);
+  if (cost === null || !spend(w, cost)) return false;
+  w.save.wall = { ...w.save.wall, banner: { ...w.save.wall.banner, built: true } };
+  syncUnits(w);
+  addEffect(w, "evolve", w.layout.width / 2, w.layout.totalHeight - 10, 0.7, 1);
+  return true;
+}
+
+/** Swapping between the 4 flags is free once the banner is built. */
+export function setBanner(w: World, kind: FlagKind): boolean {
+  if (!w.save.wall.banner.built || w.save.wall.banner.kind === kind) return false;
+  w.save.wall = { ...w.save.wall, banner: { ...w.save.wall.banner, kind } };
   syncUnits(w);
   return true;
 }

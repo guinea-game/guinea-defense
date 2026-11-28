@@ -1,4 +1,4 @@
-// Side-view parallax backdrop: sky → far mountains → clouds → mid hills/village → ground.
+// Side-view parallax backdrop: sky → far mountains → mid hills/village → ground.
 // Each layer draws its generated image when present in the manifest, otherwise a
 // procedural stand-in in the same palette as the reference art.
 import { Skia, TileMode, vec } from "@shopify/react-native-skia";
@@ -22,41 +22,57 @@ function drawImageLayer(ctx: RenderCtx, layer: BgLayer, top: number, height: num
   return true;
 }
 
-const MEADOW_LINE = 0.853; // where the panorama art meets its meadow
+const MEADOW_LINE = 0.853; // where the panorama art meets its own foreground meadow/path
 
-/** Panorama: scaled so its meadow line sits just above the ground; zooming out reveals more sky. */
+/**
+ * Panorama: scaled so its meadow line sits just above the ground. The art's own foreground
+ * band (below the meadow line) now carries the floor all the way to the bottom of the
+ * screen — there's no separate tileable ground strip layered on top of it any more, since
+ * that always came from a different-looking asset and clashed with the panorama's art.
+ */
 function drawPanorama(ctx: RenderCtx): boolean {
   const src = backgroundLayers.panorama;
   const sheet = src ? ctx.bank.get(src) : undefined;
   if (!sheet) return false;
   const img = sheet.image;
   const g = ctx.cam.groundY;
-  // Height grows gently with zoom (parallax 0.3) but always fills down from the top edge.
-  const h = Math.max((g + 8) / MEADOW_LINE, (g / MEADOW_LINE) * (0.7 + 0.3 * ctx.cam.zoom));
+  // The meadow line's absolute Y position only depends on `g`/zoom (the `h * MEADOW_LINE`
+  // term cancels out of `top + h * MEADOW_LINE`), so `h` can grow freely to reach the
+  // bottom of the viewport without ever moving the meadow line away from the ground.
+  const h = Math.max(
+    (g + 8) / MEADOW_LINE,
+    (g / MEADOW_LINE) * (0.7 + 0.3 * ctx.cam.zoom),
+    // +40 margin so no sliver of the groundBand strip is ever left uncovered.
+    (ctx.vp.height - g + 40 + 12 * ctx.cam.zoom) / (1 - MEADOW_LINE),
+  );
   const top = g + 8 - h * MEADOW_LINE - 12 * ctx.cam.zoom;
   const w = (img.width() / img.height()) * h;
   const x0 = (ctx.vp.width - w) / 2 > 0 ? 0 : -(w - ctx.vp.width) * 0.15;
   ctx.canvas.drawRect(Skia.XYWHRect(0, 0, ctx.vp.width, Math.max(0, top + 2)), color(fill, "#2fa3f7"));
+  // Backstop in the art's own foreground green, in case rounding ever leaves a sliver
+  // below the image short of the viewport's bottom edge.
+  ctx.canvas.drawRect(Skia.XYWHRect(0, top + h - 4, ctx.vp.width, ctx.vp.height - (top + h) + 8), color(fill, "#7a8734"));
   for (let x = x0; x < ctx.vp.width; x += w) {
     ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, top, w + 1, h), fill);
   }
   return true;
 }
 
-/** Tileable grass+soil strip; the grass edge sits on the ground line. */
-function drawGroundStrip(ctx: RenderCtx): boolean {
-  const src = backgroundLayers.ground;
-  const sheet = src ? ctx.bank.get(src) : undefined;
-  if (!sheet) return false;
-  const img = sheet.image;
-  const g = ctx.cam.groundY;
-  const h = Math.max(90, (ctx.vp.height - g) * 1.2, 150 * ctx.cam.zoom);
-  const top = g - h * 0.1;
-  const w = (img.width() / img.height()) * h;
-  for (let x = 0; x < ctx.vp.width; x += w - 1) {
-    ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, top, w, h), fill);
+const vignettePaint = Skia.Paint();
+let vignetteKey = "";
+
+/** Soft radial darkening at the screen edges — cheap depth cue, screen-space (ignores camera/shake). */
+export function drawVignette(ctx: RenderCtx) {
+  const { width, height } = ctx.vp;
+  const key = `${width}x${height}`;
+  if (key !== vignetteKey) {
+    vignetteKey = key;
+    const r = Math.hypot(width, height) * 0.62;
+    vignettePaint.setShader(
+      Skia.Shader.MakeRadialGradient(vec(width / 2, height * 0.42), r, [Skia.Color("rgba(10,10,5,0)"), Skia.Color("rgba(10,10,5,0)"), Skia.Color("rgba(8,8,4,0.32)")], [0, 0.72, 1], TileMode.Clamp),
+    );
   }
-  return true;
+  ctx.canvas.drawRect(Skia.XYWHRect(0, 0, width, height), vignettePaint);
 }
 
 function sky(ctx: RenderCtx) {
@@ -82,17 +98,6 @@ function hillPath(ctx: RenderCtx, baseY: number, amp: number, wavelength: number
   p.lineTo(width, height);
   p.close();
   return p.build();
-}
-
-function cloud(ctx: RenderCtx, x: number, y: number, s: number) {
-  color(fill, "#ffffff", 0.95);
-  const c = ctx.canvas;
-  c.drawCircle(x, y, 22 * s, fill);
-  c.drawCircle(x + 26 * s, y - 10 * s, 28 * s, fill);
-  c.drawCircle(x + 56 * s, y, 22 * s, fill);
-  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 20 * s, y - 4 * s, 98 * s, 26 * s), 13 * s, 13 * s), fill);
-  color(fill, "#cfe3f5", 0.9);
-  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 16 * s, y + 14 * s, 90 * s, 8 * s), 4 * s, 4 * s), fill);
 }
 
 function windmill(ctx: RenderCtx, x: number, groundY: number, s: number) {
@@ -167,21 +172,6 @@ export function drawBackground(ctx: RenderCtx) {
     ctx.canvas.drawPath(hillPath(ctx, horizon + 6, 40, 140, 0), color(fill, "#8fb07a"));
   }
 
-  // Clouds drift slowly regardless of camera.
-  if (!drawImageLayer(ctx, "cloud", 20, 120, 0.05, ctx.t * 10)) {
-    const span = width + 260;
-    const clouds = [
-      [0.1, 0.12, 1.1],
-      [0.42, 0.06, 0.8],
-      [0.7, 0.16, 1.3],
-      [0.92, 0.08, 0.9],
-    ] as const;
-    for (const [fx, fy, s] of clouds) {
-      const x = ((fx * span + ctx.t * 9 * s) % span) - 130;
-      cloud(ctx, x, ctx.vp.height * fy + 24, s * Math.max(0.7, z));
-    }
-  }
-
   // Mid layer: rolling hills with a little village and windmill.
   if (!panorama && !drawImageLayer(ctx, "mid", horizon - 60 * z, g - horizon + 60 * z, 0.4)) {
     ctx.canvas.drawPath(hillPath(ctx, horizon + 30 * z, 26 * z, 90, 400), color(fill, "#76a85a"));
@@ -193,18 +183,5 @@ export function drawBackground(ctx: RenderCtx) {
     tree(ctx, width * 0.72, horizon + 28 * z, s * 1.2, "#5c9a45");
     tree(ctx, width * 0.86, horizon + 30 * z, s, "#4f8a3c");
     ctx.canvas.drawPath(hillPath(ctx, g - 8 * z, 16 * z, 70, 90), color(fill, "#8cc063"));
-  }
-
-  // Ground: grass lip + dirt band down to the screen bottom.
-  if (!drawGroundStrip(ctx)) {
-    ctx.canvas.drawRect(Skia.XYWHRect(0, g, width, ctx.vp.height - g), color(fill, "#c98a4b"));
-    ctx.canvas.drawRect(Skia.XYWHRect(0, g + (ctx.vp.height - g) * 0.45, width, ctx.vp.height), color(fill, "#b3753c"));
-    ctx.canvas.drawRect(Skia.XYWHRect(0, g - 6 * z, width, 12 * z), color(fill, "#9ccc4a"));
-    ctx.canvas.drawRect(Skia.XYWHRect(0, g + 5 * z, width, 4 * z), color(fill, "#6f9d2f"));
-    for (let i = 0; i < 14; i++) {
-      const x = ((i * 137.5) % width) + 10;
-      const y = g + 18 * z + ((i * 53) % Math.max(1, ctx.vp.height - g - 20));
-      ctx.canvas.drawOval(Skia.XYWHRect(x, y, 12 * z, 6 * z), color(fill, "#a0683a"));
-    }
   }
 }

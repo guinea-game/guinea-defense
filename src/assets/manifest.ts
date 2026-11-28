@@ -84,7 +84,9 @@ export const projectileSprites: Partial<Record<ProjectileKind, Strip>> = {
 };
 
 // ── wall parts (Higgsfield sheets cut by tools/extract-parts.mjs; missing → procedural) ──
-export type WallPart = "floor" | "battlement" | "plinth" | "gate" | "tower" | "turret" | "cannon" | "banner";
+// Banner is drawn as flat vectors instead (src/render/layers/wall.ts) so its 4 buff colors
+// never need generated art.
+export type WallPart = "floor" | "battlement" | "plinth" | "gate" | "tower";
 export const wallParts: Record<WallTier, Partial<Record<WallPart, number>>> = {
   0: {
     floor: require("../../assets/defense/wall/wood/floor.webp"),
@@ -92,9 +94,6 @@ export const wallParts: Record<WallTier, Partial<Record<WallPart, number>>> = {
     plinth: require("../../assets/defense/wall/wood/plinth.webp"),
     gate: require("../../assets/defense/wall/wood/gate.webp"),
     tower: require("../../assets/defense/wall/wood/tower.webp"),
-    turret: require("../../assets/defense/wall/wood/turret.webp"),
-    cannon: require("../../assets/defense/wall/wood/cannon.webp"),
-    banner: require("../../assets/defense/wall/wood/banner.webp"),
   },
   1: {
     floor: require("../../assets/defense/wall/stone/floor.webp"),
@@ -102,9 +101,6 @@ export const wallParts: Record<WallTier, Partial<Record<WallPart, number>>> = {
     plinth: require("../../assets/defense/wall/stone/plinth.webp"),
     gate: require("../../assets/defense/wall/stone/gate.webp"),
     tower: require("../../assets/defense/wall/stone/tower.webp"),
-    turret: require("../../assets/defense/wall/stone/turret.webp"),
-    cannon: require("../../assets/defense/wall/stone/cannon.webp"),
-    banner: require("../../assets/defense/wall/stone/banner.webp"),
   },
   2: {
     floor: require("../../assets/defense/wall/fortress/floor.webp"),
@@ -112,9 +108,6 @@ export const wallParts: Record<WallTier, Partial<Record<WallPart, number>>> = {
     plinth: require("../../assets/defense/wall/fortress/plinth.webp"),
     gate: require("../../assets/defense/wall/fortress/gate.webp"),
     tower: require("../../assets/defense/wall/fortress/tower.webp"),
-    turret: require("../../assets/defense/wall/fortress/turret.webp"),
-    cannon: require("../../assets/defense/wall/fortress/cannon.webp"),
-    banner: require("../../assets/defense/wall/fortress/banner.webp"),
   },
   3: {
     floor: require("../../assets/defense/wall/gold/floor.webp"),
@@ -122,9 +115,6 @@ export const wallParts: Record<WallTier, Partial<Record<WallPart, number>>> = {
     plinth: require("../../assets/defense/wall/gold/plinth.webp"),
     gate: require("../../assets/defense/wall/gold/gate.webp"),
     tower: require("../../assets/defense/wall/gold/tower.webp"),
-    turret: require("../../assets/defense/wall/gold/turret.webp"),
-    cannon: require("../../assets/defense/wall/gold/cannon.webp"),
-    banner: require("../../assets/defense/wall/gold/banner.webp"),
   },
 };
 
@@ -150,11 +140,13 @@ export const wallStageCovers: Partial<Record<WallTier, number[][]>> = {
 
 // ── background layers (side view; null → procedural fallback) ─────────────────
 // panorama = sky + distant mountain + village hills + meadow (meadow line at 85% of its height).
-export type BgLayer = "panorama" | "sky" | "far" | "mid" | "ground" | "fore" | "cloud";
+export type BgLayer = "panorama" | "sky" | "far" | "mid" | "fore";
 export const backgroundLayers: Partial<Record<BgLayer, number>> = {
   panorama: require("../../assets/defense/bg/bg-panorama.webp"),
-  ground: require("../../assets/defense/bg/bg-ground.webp"),
 };
+
+// ── title screen background (1824x862, ~19:9 — matches the phone viewport exactly) ────
+export const titleBackground = require("../../assets/defense/bg/title.webp");
 
 export const fonts = {
   bold: require("../../assets/shared/fonts/Maplestory-Bold.ttf"),

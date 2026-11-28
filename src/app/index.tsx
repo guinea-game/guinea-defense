@@ -1,23 +1,30 @@
 import { useEffect, useState } from "react";
-import { Image, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { router } from "expo-router";
 import { loadGame, resetGame, saveGame } from "../game/save";
 import type { SaveData } from "../game/types";
-import { TIER_NAMES } from "../game/config/wall";
 import { GameButton } from "../ui/GameButton";
 import { StrokedText } from "../ui/StrokedText";
 import { Portrait } from "../ui/Portrait";
 import { icons, portraits } from "../ui/kit";
-import { fonts } from "../ui/theme";
+import { fonts, shadowSm } from "../ui/theme";
 import { playBgm } from "../runtime/sound";
-import { backgroundLayers } from "../assets/manifest";
+import { titleBackground } from "../assets/manifest";
+import { useViewportSize } from "../ui/ViewportFrame";
 
 export default function TitleScreen() {
   const [save, setSave] = useState<SaveData | null>(null);
-  const { width, height } = useWindowDimensions();
-  // Cover the screen but keep the panorama's meadow line near the bottom band.
-  const panoW = Math.max(width, (height * 0.95 * 2400) / 1029);
-  const panoH = (panoW * 1029) / 2400;
+  const { width, height } = useViewportSize();
+
+  // Gentle idle bob for the crown — a small bit of motion keeps the title screen from feeling static.
+  const bob = useSharedValue(0);
+  useEffect(() => {
+    bob.value = withDelay(400, withRepeat(withSequence(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 900, easing: Easing.inOut(Easing.sin) })), -1, false));
+  }, [bob]);
+  const crownStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -bob.value * 5 }, { rotate: `${(bob.value - 0.5) * 6}deg` }],
+  }));
 
   useEffect(() => {
     loadGame().then(setSave);
@@ -26,12 +33,10 @@ export default function TitleScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Panorama anchored to the ground band so the village/mountain always show. */}
-      <Image source={backgroundLayers.panorama} resizeMode="stretch" style={[styles.panorama, { width: panoW, height: panoH, left: (width - panoW) / 2 }]} />
-      <View style={styles.groundBand} />
+      <Image source={titleBackground} resizeMode="stretch" style={[styles.background, { width, height }]} />
       <View style={styles.center}>
         <View style={styles.logoRow}>
-          <Image source={icons.crown} style={styles.crown} />
+          <Animated.Image source={icons.crown} style={[styles.crown, crownStyle]} />
         </View>
         <StrokedText style={styles.logo} strokeColor="#6b3d12" strokeWidth={3}>
           기니 디펜스
@@ -39,7 +44,10 @@ export default function TitleScreen() {
         <Text style={styles.subLogo}>Guinea Defense</Text>
         <View style={styles.squad}>
           {(["mage", "archer", "knight", "cannoneer"] as const).map((k) => (
-            <Portrait key={k} source={portraits[k]} frames={4} size={78} />
+            <View key={k} style={styles.squadSlot}>
+              <View style={styles.squadShadow} />
+              <Portrait source={portraits[k]} frames={4} size={78} />
+            </View>
           ))}
         </View>
         <View style={styles.buttons}>
@@ -62,7 +70,7 @@ export default function TitleScreen() {
         </View>
         {save && save.bestWave > 0 ? (
           <Text style={styles.meta}>
-            최고 웨이브 {save.bestWave} · {TIER_NAMES[save.wall.tier]} {save.wall.floors}층
+            최고 웨이브 {save.bestWave} · {save.wall.floors}층
           </Text>
         ) : null}
       </View>
@@ -72,14 +80,15 @@ export default function TitleScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#2fa3f7" },
-  panorama: { position: "absolute", bottom: "4%" },
-  groundBand: { position: "absolute", left: 0, right: 0, bottom: 0, height: "10%", backgroundColor: "#c46a2c", borderTopWidth: 6, borderTopColor: "#8bd13a" },
+  background: { position: "absolute", top: 0, left: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   logoRow: { flexDirection: "row", marginBottom: -12 },
   crown: { width: 56, height: 44, resizeMode: "contain" },
-  logo: { fontFamily: fonts.bold, fontSize: 54, color: "#ffd34e" },
-  subLogo: { fontFamily: fonts.bold, fontSize: 16, color: "#6b3d12", backgroundColor: "#fbe7c0", paddingHorizontal: 14, paddingVertical: 2, borderRadius: 10, overflow: "hidden", marginTop: 2 },
+  logo: { fontFamily: fonts.bold, fontSize: 54, color: "#ffd34e", textShadowColor: "rgba(60,30,0,0.35)", textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 6 },
+  subLogo: { fontFamily: fonts.bold, fontSize: 16, color: "#6b3d12", backgroundColor: "#fbe7c0", paddingHorizontal: 14, paddingVertical: 2, borderRadius: 10, marginTop: 2, ...shadowSm },
   squad: { flexDirection: "row", gap: 4, marginTop: 6 },
+  squadSlot: { alignItems: "center" },
+  squadShadow: { position: "absolute", bottom: 6, width: 44, height: 12, borderRadius: 22, backgroundColor: "rgba(20,30,10,0.22)" },
   buttons: { flexDirection: "row", gap: 10, marginTop: 4 },
   start: { minWidth: 200, minHeight: 48 },
   startText: { fontSize: 18 },

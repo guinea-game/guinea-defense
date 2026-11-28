@@ -1,6 +1,6 @@
 import type { World } from "../game/types";
 import type { RenderCtx } from "./context";
-import { drawBackground } from "./layers/background";
+import { drawBackground, drawVignette } from "./layers/background";
 import { drawWall, drawSlotMarkers } from "./layers/wall";
 import { drawActors } from "./layers/actors";
 import { drawEffects, drawTexts } from "./layers/fx";
@@ -19,4 +19,5 @@ export function drawWorld(ctx: RenderCtx, w: World, opts: DrawOptions) {
   if (opts.showSlots) drawSlotMarkers(ctx, w, opts.selectedSlot);
   drawTexts(ctx, w);
   ctx.canvas.restore();
+  drawVignette(ctx);
 }

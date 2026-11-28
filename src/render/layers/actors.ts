@@ -78,13 +78,12 @@ function drawProjectile(ctx: RenderCtx, p: Projectile) {
   const y = sy(ctx, p.y);
   const ang = Math.atan2(-p.vy, p.vx); // screen-space angle
   switch (p.kind) {
-    case "arrow":
-    case "bolt": {
-      const len = sz(ctx, p.kind === "bolt" ? 30 : 24);
+    case "arrow": {
+      const len = sz(ctx, 24);
       c.save();
       c.translate(x, y);
       c.rotate((ang * 180) / Math.PI, 0, 0);
-      stroke.setStrokeWidth(Math.max(1.5, sz(ctx, p.kind === "bolt" ? 3.5 : 2.5)));
+      stroke.setStrokeWidth(Math.max(1.5, sz(ctx, 2.5)));
       c.drawLine(-len, 0, 0, 0, color(stroke, "#6b4423"));
       const head = Skia.PathBuilder.Make();
       head.moveTo(sz(ctx, 7), 0);
@@ -98,9 +97,8 @@ function drawProjectile(ctx: RenderCtx, p: Projectile) {
       c.restore();
       break;
     }
-    case "cannonball":
-    case "bigShell": {
-      const r = sz(ctx, p.kind === "bigShell" ? 11 : 7.5);
+    case "cannonball": {
+      const r = sz(ctx, 7.5);
       c.drawCircle(x, y, r, color(fill, "#2b2d33"));
       c.drawCircle(x - r * 0.35, y - r * 0.35, r * 0.35, color(fill, "#8b9099"));
       // Spark trail.

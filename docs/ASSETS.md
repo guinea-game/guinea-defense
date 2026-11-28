@@ -8,7 +8,7 @@ manifest에 이미지가 없는 부품은 렌더러가 코드로 그린 대체 �
 | 경로 | 용도 | 출처 |
 |---|---|---|
 | `assets/shared/monsters/*-{idle,hit,die}-strip.webp` | 몬스터 7종 + 보스 5종 (160px 프레임, 왼쪽을 봄) | 기니 키우기에서 복사 |
-| `assets/shared/guinea/*` | 기존 동료 기니 (현재 게임에서는 미사용, 레퍼런스용) | 기니 키우기에서 복사 |
+| `assets/shared/guinea/*` | 기존 동료 기니. 일부(witch/chef/plain/cowboy/detective/explorer/samurai/boxer/nurse)는 `src/ui/kit.ts`의 `cityPortraits`로 기니도시 건물 마스코트·원정대 발견 기니에 재사용 중, 나머지는 레퍼런스용 | 기니 키우기에서 복사 |
 | `assets/shared/effects/*` | 타격·마법구·코인·폭발 pixelfx 스트립 | 기니 키우기에서 복사 |
 | `assets/shared/ui/*`, `icons/*`, `currency/*` | 9-slice 패널·버튼·게이지, 아이콘 | 기니 키우기에서 복사 |
 | `assets/shared/fonts/*` | Maplestory Bold, 빙그레체 | 기니 키우기에서 복사 |
@@ -16,9 +16,9 @@ manifest에 이미지가 없는 부품은 렌더러가 코드로 그린 대체 �
 | `assets/defense/units/<unit>/<unit>-<anim>-strip.webp` | 궁수·포수·마법사·기사 기니 (4프레임 × 160px, 오른쪽을 봄) | Higgsfield 생성 |
 | `assets/defense/wall/wood/stages/stage<N>-cover<F>.webp` | 각 단계·층의 **앞 난간 누끼** (말뚝·성가퀴만, 틈은 투명). 기니 위에 덮어 그려 난간 뒤에 선 것처럼 보이게 함 | `npx tsx tools/make-all-covers.mts`로 생성 |
 | `assets/defense/wall/wood/stages/stage1~4.webp` | 나무 성벽 완성형 요새 1~4층. 층 업그레이드 시 이미지를 통째로 교체. 배치 자리·난간 영역 규격은 `src/game/config/wallStages.ts` | Higgsfield 생성 (사용자 레퍼런스 기반) |
-| `assets/defense/wall/<tier>/<part>.webp` | 성벽 부품: floor, battlement, plinth, gate, tower, turret, cannon, banner | Higgsfield 생성 |
-| `assets/defense/bg/bg-panorama.webp` | 하늘 + 원경 산 + 풍차 마을 언덕 (초원선은 높이의 85.3%) | Higgsfield 생성 |
-| `assets/defense/bg/bg-ground.webp` | 가로로 이어지는 잔디 + 흙 지면 | Higgsfield 생성 |
+| `assets/defense/wall/<tier>/<part>.webp` | 성벽 부품: floor, battlement, plinth, gate, tower (turret/cannon/banner는 미사용 — 깃발은 코드로 그리는 벡터) | Higgsfield 생성 |
+| `assets/defense/bg/bg-panorama.webp` | 하늘 + 원경 산 + 풍차 마을 언덕 (초원선은 높이의 85.3%, 1824×862) | 사용자 제공 이미지 |
+| `assets/defense/bg/title.webp` | 타이틀 화면 전용 배경 (1824×862, ~19:9 — 폰 뷰포트 비율과 거의 일치) | 사용자 제공 이미지 |
 | `public/canvaskit.wasm` | 웹 Skia 런타임 (`npx setup-skia-web`) | @shopify/react-native-skia |
 
 티어 폴더: `wood` (나무 성벽), `stone` (돌 성벽), `fortress` (강화 성채), `gold` (황금 왕성).

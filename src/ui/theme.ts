@@ -18,3 +18,21 @@ export const fonts = {
   bold: "Maplestory-Bold",
   light: "Binggrae",
 };
+
+// Soft contact shadow for floating UI (panels/buttons sitting over the game scene).
+// Kept subtle — this is lift, not a glow.
+export const shadow = {
+  shadowColor: "#1c1308",
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.28,
+  shadowRadius: 6,
+  elevation: 6,
+};
+
+export const shadowSm = {
+  shadowColor: "#1c1308",
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.22,
+  shadowRadius: 3,
+  elevation: 3,
+};

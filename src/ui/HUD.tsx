@@ -1,12 +1,11 @@
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { TIER_NAMES } from "../game/config/wall";
 import { isBossWave } from "../game/config/waves";
-import type { WallTier, WavePhase } from "../game/types";
+import type { WavePhase } from "../game/types";
 import { ProgressBar } from "./ProgressBar";
 import { StrokedText } from "./StrokedText";
 import { NineSlice } from "./NineSlice";
 import { icons, kit } from "./kit";
-import { colors, fonts } from "./theme";
+import { colors, fonts, shadow, shadowSm } from "./theme";
 
 export type HudState = {
   gold: number;
@@ -17,7 +16,6 @@ export type HudState = {
   wallMax: number;
   gateHp: number;
   gateMax: number;
-  tier: WallTier;
   bestWave: number;
   speed: number;
   paused: boolean;
@@ -46,7 +44,7 @@ export function HUD({ hud, onSpeed, onPause, onHome }: { hud: HudState; onSpeed:
       <View style={styles.bars}>
         <View style={styles.barRow}>
           <Image source={icons.shield} style={styles.barIcon} />
-          <ProgressBar style={{ flex: 1 }} height={18} fill="green" progress={(hud.wallHp / Math.max(1, hud.wallMax)) * 100} label={`${TIER_NAMES[hud.tier]} ${Math.ceil(hud.wallHp)}/${hud.wallMax}`} />
+          <ProgressBar style={{ flex: 1 }} height={18} fill="green" progress={(hud.wallHp / Math.max(1, hud.wallMax)) * 100} label={`성벽 ${Math.ceil(hud.wallHp)}/${hud.wallMax}`} />
         </View>
         {hud.gateMax > 0 && (
           <View style={styles.barRow}>
@@ -78,16 +76,16 @@ export function HUD({ hud, onSpeed, onPause, onHome }: { hud: HudState; onSpeed:
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingTop: 6 },
-  wavePlate: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 7, minWidth: 128, alignItems: "center" },
+  wavePlate: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 7, minWidth: 128, alignItems: "center", ...shadow },
   waveText: { fontFamily: fonts.bold, fontSize: 16, color: colors.cream },
   sub: { fontFamily: fonts.bold, fontSize: 10, color: "#fde6be", marginTop: 1 },
   bars: { flex: 1, maxWidth: 360, gap: 3 },
   barRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   barIcon: { width: 24, height: 24, resizeMode: "contain" },
   barIconSm: { width: 20, height: 20, resizeMode: "contain", marginHorizontal: 2 },
-  goldPlate: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 4, minWidth: 96, marginLeft: "auto" },
+  goldPlate: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, gap: 4, minWidth: 96, marginLeft: "auto", ...shadow },
   goldIcon: { width: 22, height: 22, resizeMode: "contain" },
   goldText: { fontFamily: fonts.bold, fontSize: 16, color: "#ffd75e" },
-  smallBtn: { width: 42, height: 36, alignItems: "center", justifyContent: "center", paddingBottom: 3 },
+  smallBtn: { width: 42, height: 36, alignItems: "center", justifyContent: "center", paddingBottom: 3, ...shadowSm },
   smallBtnText: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
 });

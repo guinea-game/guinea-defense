@@ -48,3 +48,18 @@ export const portraits = {
   mage: require("../../assets/defense/units/mage/mage-idle-strip.webp"),
   knight: require("../../assets/defense/units/knight/knight-idle-strip.webp"),
 };
+
+// Guinea City mascots + expedition-discoverable variants — reused from the 기니 키우기
+// character set (assets/shared/guinea/), previously unused ("레퍼런스용" in docs/ASSETS.md).
+// Each is a 4-frame 160px idle strip, same shape as `portraits` above.
+export const cityPortraits = {
+  witch: require("../../assets/shared/guinea/witch-gini-idle-strip.webp"),
+  chef: require("../../assets/shared/guinea/guinea-chef-idle-strip.webp"),
+  plain: require("../../assets/shared/guinea/plain-gini-idle-strip.webp"),
+  cowboy: require("../../assets/shared/guinea/cowboy-gini-idle-strip.webp"),
+  detective: require("../../assets/shared/guinea/detective-gini-idle-strip.webp"),
+  explorer: require("../../assets/shared/guinea/guinea-explorer-hamster-idle-strip.webp"),
+  samurai: require("../../assets/shared/guinea/guinea-samurai-idle-strip.webp"),
+  boxer: require("../../assets/shared/guinea/guinea-boxer-idle-strip.webp"),
+  nurse: require("../../assets/shared/guinea/nurse-gini-idle-strip.webp"),
+};

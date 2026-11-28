@@ -5,9 +5,7 @@ import type { Monster, Projectile, ProjectileKind, World } from "../types";
 const GRAVITY: Record<ProjectileKind, number> = {
   arrow: 520,
   cannonball: 820,
-  bigShell: 760,
   orb: 0,
-  bolt: 60,
 };
 
 type FireOpts = {
@@ -61,8 +59,8 @@ function overlaps(p: Projectile, m: Monster, pad = 0) {
 
 function explode(w: World, p: Projectile) {
   splashDamage(w, p.x, Math.max(p.y, 10), p.splash, p.damage, p.crit, p.canHitFlying);
-  addEffect(w, "explosion", p.x, Math.max(p.y, 8), 0.6, p.kind === "bigShell" ? 1.6 : 1.1);
-  w.shake = Math.max(w.shake, p.kind === "bigShell" ? 0.3 : 0.14);
+  addEffect(w, "explosion", p.x, Math.max(p.y, 8), 0.6, 1.1);
+  w.shake = Math.max(w.shake, 0.14);
   w.events.push({ type: "explode" });
 }
 
@@ -99,7 +97,7 @@ export function stepProjectiles(w: World, dt: number) {
       if (p.splash > 0) {
         explode(w, p);
       } else {
-        damageMonster(w, m, p.damage, p.crit, p.kind === "bolt" ? 30 : 12);
+        damageMonster(w, m, p.damage, p.crit, 12);
         if (p.slow) {
           m.slowTime = p.slow.time;
           m.slowFactor = p.slow.factor;

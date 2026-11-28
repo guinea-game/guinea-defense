@@ -1,6 +1,7 @@
 import { CRIT_CHANCE, CRIT_MUL } from "../config/units";
 import { TARGETABLE_DISTANCE } from "./world";
 import { checkpointFor } from "../config/waves";
+import { MONSTERS } from "../config/monsters";
 import type { EffectKind, Monster, World } from "../types";
 
 export const HIT_FLASH = 0.12;
@@ -46,11 +47,19 @@ function killMonster(w: World, m: Monster) {
   m.hp = 0;
   m.state = "die";
   m.stateTime = 0;
-  w.save.gold += m.reward;
+  const reward = Math.round(m.reward * w.layout.goldMul);
+  w.save.gold += reward;
   w.dirty = true;
   addEffect(w, "coin", m.x, monsterCenterY(m), 0.9);
-  addText(w, m.x, m.y + m.size + 12, `+${m.reward}G`, "#ffd75e");
-  w.events.push({ type: "kill", gold: m.reward });
+  addText(w, m.x, m.y + m.size + 12, `+${reward}G`, "#ffd75e");
+  w.events.push({ type: "kill", gold: reward });
+  const drop = MONSTERS[m.kind].drop;
+  if (drop && Math.random() < drop.chance) {
+    const qty = drop.qty[0] + Math.floor(Math.random() * (drop.qty[1] - drop.qty[0] + 1));
+    w.save.ingredients[drop.kind] += qty;
+    w.dirty = true;
+    w.events.push({ type: "drop", kind: drop.kind, qty });
+  }
   if (m.boss) {
     addEffect(w, "bossBurst", m.x, monsterCenterY(m), 0.95, 2);
     w.shake = Math.max(w.shake, 0.5);

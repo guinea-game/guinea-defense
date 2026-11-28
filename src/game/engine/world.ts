@@ -1,6 +1,26 @@
 import { KNIGHT, levelMul } from "../config/units";
+import { FARM_PLOT_COUNT } from "../config/farm";
 import { computeWallLayout } from "../wall/wallModel";
-import type { Defender, Knight, SaveData, World } from "../types";
+import type { Defender, IngredientKind, Knight, ResearchKind, SaveData, World } from "../types";
+
+const EMPTY_INGREDIENTS: Record<IngredientKind, number> = {
+  carrot: 0,
+  potato: 0,
+  mushroom: 0,
+  egg: 0,
+  honey: 0,
+  wheat: 0,
+  tomato: 0,
+  berry: 0,
+};
+
+const EMPTY_RESEARCH: Record<ResearchKind, number> = {
+  sharpWeapons: 0,
+  quickHands: 0,
+  tradeSense: 0,
+  fertileSoil: 0,
+  expeditionGear: 0,
+};
 
 export const SPAWN_DISTANCE = 600; // world units beyond the wall front where monsters appear
 /** Monsters further than this beyond the wall front are not yet targetable (kept in step with the camera's MIN_BATTLE_VIEW so nothing is shot off-screen). */
@@ -12,15 +32,19 @@ export function defaultSave(): SaveData {
     gold: 80,
     checkpointWave: 1,
     bestWave: 0,
-    wall: { tier: 0, level: 0, floors: 1, facilities: { gate: 0, tower: 0, turret: 0, cannon: 0 } },
+    wall: { tier: 0, floors: 1, facilities: { gate: 0, tower: 0 }, banner: { built: false, kind: "attack" } },
     // Start with one archer so the first wave is playable without any input.
     slots: { "f0-1": { kind: "archer", level: 1 } },
     knights: { count: 0, level: 1 },
+    ingredients: { ...EMPTY_INGREDIENTS },
+    research: { ...EMPTY_RESEARCH },
+    expedition: { active: null, discovered: [] },
+    farm: { plots: Array.from({ length: FARM_PLOT_COUNT }, () => ({ crop: null, plantedAt: null })) },
   };
 }
 
 export function createWorld(save: SaveData): World {
-  const layout = computeWallLayout(save.wall);
+  const layout = computeWallLayout(save.wall, save.research);
   const w: World = {
     time: 0,
     wave: save.checkpointWave,
@@ -34,10 +58,6 @@ export function createWorld(save: SaveData): World {
     projectiles: [],
     effects: [],
     texts: [],
-    turretCooldown: 1,
-    cannonCooldown: 2,
-    turretAttackTime: 9,
-    cannonAttackTime: 9,
     wallHp: layout.maxHp,
     gateHp: layout.gateMaxHp,
     wallHitFlash: 0,
@@ -59,7 +79,7 @@ export function createWorld(save: SaveData): World {
 export function syncUnits(w: World) {
   const prevMax = w.layout.maxHp;
   const prevGate = w.layout.gateMaxHp;
-  w.layout = computeWallLayout(w.save.wall);
+  w.layout = computeWallLayout(w.save.wall, w.save.research);
   // Upgrades raise current HP by the same amount as max HP (an upgrade never feels like damage).
   w.wallHp = Math.min(w.layout.maxHp, w.wallHp + Math.max(0, w.layout.maxHp - prevMax));
   w.gateHp = Math.min(w.layout.gateMaxHp, w.gateHp + Math.max(0, w.layout.gateMaxHp - prevGate));
@@ -81,7 +101,7 @@ export function syncUnits(w: World) {
   w.defenders = defenders;
 
   const want = w.save.knights.count;
-  const maxHp = Math.round(KNIGHT.hp * levelMul(w.save.knights.level));
+  const maxHp = Math.round(KNIGHT.hp * levelMul(w.save.knights.level) * w.layout.knightMul);
   const knights: Knight[] = w.knights.slice(0, want).map((k) => ({
     ...k,
     level: w.save.knights.level,

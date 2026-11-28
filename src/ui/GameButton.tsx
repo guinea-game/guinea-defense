@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { NineSlice } from "./NineSlice";
 import { kit } from "./kit";
-import { colors, fonts } from "./theme";
+import { colors, fonts, shadowSm } from "./theme";
 import { playSfx } from "../runtime/sound";
 
 export type ButtonVariant = "cream" | "green" | "beige" | "gray" | "brown";
@@ -56,8 +56,8 @@ export function GameButton({
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 32, paddingHorizontal: 10, paddingTop: 5, paddingBottom: 8, alignItems: "center", justifyContent: "center" },
-  pressed: { transform: [{ translateY: 2 }, { scale: 0.97 }] },
-  disabled: { opacity: 0.5 },
+  base: { minHeight: 32, paddingHorizontal: 10, paddingTop: 5, paddingBottom: 8, alignItems: "center", justifyContent: "center", ...shadowSm },
+  pressed: { transform: [{ translateY: 2 }, { scale: 0.97 }], shadowOpacity: 0.1, shadowRadius: 1, shadowOffset: { width: 0, height: 1 } },
+  disabled: { opacity: 0.5, shadowOpacity: 0 },
   label: { fontFamily: fonts.bold, fontSize: 14 },
 });

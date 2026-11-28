@@ -1,7 +1,9 @@
 // Owns the frame loop: fixed-step simulation → camera easing → one Skia Picture per frame.
 // Only this tiny component re-renders every frame; the HUD is fed through `onFrame`.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { runOnJS } from "react-native-reanimated";
 import { Canvas, Picture, Skia, createPicture, type SkPicture, type SkTypeface } from "@shopify/react-native-skia";
 import { approachCamera, cameraTarget, type Camera, type Viewport } from "../game/camera";
 import { FIXED_DT, step } from "../game/engine/step";
@@ -76,22 +78,29 @@ export function BattleCanvas({ world, bank, typeface, viewport, drawOptions, onF
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // Plain JS (not a worklet) — reads camRef (JS-thread only) and calls the JS-thread onTapWorld.
+  const handleTap = (lx: number, ly: number) => {
+    const cam = camRef.current;
+    if (!cam) return;
+    onTapWorld(lx / cam.zoom + cam.x, (cam.groundY - ly) / cam.zoom);
+  };
+
+  // A GestureDetector tap (not a plain RN Pressable) so it correctly shares the gesture
+  // arena with WorldPager's ancestor swipe-pan — a core Pressable's own responder/pointer
+  // capture (especially on web) otherwise wins outright and the pager never sees the drag.
+  const tap = Gesture.Tap()
+    .maxDistance(10)
+    // eslint-disable-next-line react-hooks/refs -- handleTap only dereferences camRef when this callback actually fires (a gesture event), never synchronously during render.
+    .onEnd((e) => {
+      "worklet";
+      runOnJS(handleTap)(e.x, e.y);
+    });
+
   return (
-    <Pressable
-      style={StyleSheet.absoluteFill}
-      onPress={(e) => {
-        const cam = camRef.current;
-        if (!cam) return;
-        // Native fills locationX/Y; react-native-web leaves them undefined and hands over
-        // the DOM event, whose offsetX/Y are relative to the canvas (same origin as here).
-        const ne = e.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
-        const lx = ne.locationX ?? ne.offsetX;
-        const ly = ne.locationY ?? ne.offsetY;
-        if (lx === undefined || ly === undefined) return;
-        onTapWorld(lx / cam.zoom + cam.x, (cam.groundY - ly) / cam.zoom);
-      }}
-    >
-      <Canvas style={StyleSheet.absoluteFill}>{picture && <Picture picture={picture} />}</Canvas>
-    </Pressable>
+    <GestureDetector gesture={tap}>
+      <View style={StyleSheet.absoluteFill}>
+        <Canvas style={StyleSheet.absoluteFill}>{picture && <Picture picture={picture} />}</Canvas>
+      </View>
+    </GestureDetector>
   );
 }

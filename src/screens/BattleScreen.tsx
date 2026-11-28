@@ -1,16 +1,16 @@
 // Battle screen: wires the pure engine (src/game) to the Skia renderer (src/render)
 // and the RN UI (src/ui). Holds no game rules itself.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import type { SkTypeface } from "@shopify/react-native-skia";
-import { createWorld, grantGold, toggleInfiniteGold, togglePause, toggleSpeed } from "../game/engine/world";
+import { grantGold, toggleInfiniteGold, togglePause, toggleSpeed } from "../game/engine/world";
 import * as economy from "../game/engine/economy";
+import { advanceWave } from "../game/engine/step";
 import { isAlive } from "../game/engine/combat";
 import { MONSTERS } from "../game/config/monsters";
-import { TIER_NAMES } from "../game/config/wall";
-import { loadGame, saveGame } from "../game/save";
+import { saveGame } from "../game/save";
 import type { GameEvent, World } from "../game/types";
 import { loadImageBank, loadTypeface, type ImageBank } from "../render/images";
 import { fonts as fontFiles } from "../assets/manifest";
@@ -21,7 +21,9 @@ import { UpgradePanel, type PanelTab } from "../ui/UpgradePanel";
 import { Banner, type BannerData } from "../ui/Banner";
 import { NineSlice } from "../ui/NineSlice";
 import { kit } from "../ui/kit";
-import { colors, fonts } from "../ui/theme";
+import { colors, fonts, shadow } from "../ui/theme";
+import { useViewportSize } from "../ui/ViewportFrame";
+import { EdgeArrow } from "../ui/EdgeArrow";
 
 const PANEL_HEIGHT_RATIO = 0.38;
 const BOTTOM_BAR_H = 52;
@@ -37,7 +39,6 @@ function snapshot(w: World): HudState {
     wallMax: w.layout.maxHp,
     gateHp: w.gateHp,
     gateMax: w.layout.gateMaxHp,
-    tier: w.save.wall.tier,
     bestWave: w.save.bestWave,
     speed: w.speed,
     paused: w.paused,
@@ -46,11 +47,12 @@ function snapshot(w: World): HudState {
   };
 }
 
-export default function BattleScreen() {
-  const { width, height } = useWindowDimensions();
-  const [ready, setReady] = useState<{ world: World; bank: ImageBank; typeface: SkTypeface | null } | null>(null);
+/** `world` is owned by WorldPager and shared with CityScreen/FarmScreen (same gold/ingredient pool). */
+export default function BattleScreen({ world, onGoCity }: { world: World; onGoCity: () => void }) {
+  const { width, height } = useViewportSize();
+  const [ready, setReady] = useState<{ bank: ImageBank; typeface: SkTypeface | null } | null>(null);
   const [progress, setProgress] = useState(0);
-  const [hud, setHud] = useState<HudState | null>(null);
+  const [hud, setHud] = useState<HudState | null>(snapshot(world));
   const [panelOpen, setPanelOpen] = useState(false);
   const [tab, setTab] = useState<PanelTab>("units");
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
@@ -61,33 +63,17 @@ export default function BattleScreen() {
   const lastSave = useRef(0);
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ── load ──
+  // ── load (just the Skia art bank + typeface — `world` itself is already ready) ──
   useEffect(() => {
     let alive = true;
-    Promise.all([loadGame(), loadImageBank((d, t) => alive && setProgress(d / t)), loadTypeface(fontFiles.bold)]).then(([save, bank, typeface]) => {
+    Promise.all([loadImageBank((d, t) => alive && setProgress(d / t)), loadTypeface(fontFiles.bold)]).then(([bank, typeface]) => {
       if (!alive) return;
-      const world = createWorld(save);
-      // Dev-only handle for browser-driven testing (e.g. granting gold from the console).
-      if (__DEV__) Object.assign(globalThis, { __gd: world, __gdEco: economy });
-      setReady({ world, bank, typeface });
-      setHud(snapshot(world));
+      setReady({ bank, typeface });
     });
-    playBgm("field");
     return () => {
       alive = false;
     };
   }, []);
-
-  // Persist when backgrounded and on leave.
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active" && ready) saveGame(ready.world.save);
-    });
-    return () => {
-      sub.remove();
-      if (ready) saveGame(ready.world.save);
-    };
-  }, [ready]);
 
   const showBanner = useCallback((b: Omit<BannerData, "id">, ms = 1800) => {
     if (bannerTimer.current) clearTimeout(bannerTimer.current);
@@ -116,12 +102,8 @@ export default function BattleScreen() {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
             break;
           case "defeated":
-            showBanner({ title: "성벽이 무너졌다…", sub: `웨이브 ${e.checkpoint}부터 다시 도전! 성벽을 강화해 보세요`, tone: "defeat" }, 2800);
+            showBanner({ title: "성벽이 무너졌다…", sub: `웨이브 ${e.checkpoint}부터 다시 도전! 방어를 강화해 보세요`, tone: "defeat" }, 2800);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-            break;
-          case "evolve":
-            showBanner({ title: `${TIER_NAMES[e.tier]}(으)로 진화!`, tone: "evolve" }, 2000);
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
             break;
           case "hit":
             playSfx(e.crit ? "crit" : "hit", e.crit ? 0.5 : 0.25);
@@ -150,21 +132,27 @@ export default function BattleScreen() {
 
   const act = useCallback(
     (fn: (w: World) => boolean, sound?: "levelup" | "toggle") => {
-      if (!ready) return;
-      if (fn(ready.world)) {
+      if (fn(world)) {
         if (sound) playSfx(sound, 0.6);
         Haptics.selectionAsync().catch(() => {});
-        setHud(snapshot(ready.world));
+        setHud(snapshot(world));
         setVersion((v) => v + 1);
       }
     },
-    [ready],
+    [world],
   );
+
+  const onNextWave = useCallback(() => {
+    if (advanceWave(world)) {
+      playSfx("click", 0.5);
+      Haptics.selectionAsync().catch(() => {});
+      setHud(snapshot(world));
+    }
+  }, [world]);
 
   const onTapWorld = useCallback(
     (x: number, y: number) => {
-      if (!ready) return;
-      const w = ready.world;
+      const w = world;
       let best: { id: string; d: number } | null = null;
       for (const s of w.layout.slots) {
         const d = Math.hypot(s.x - x, s.y + 30 - y);
@@ -183,7 +171,7 @@ export default function BattleScreen() {
       setTab("units");
       setPanelOpen(true);
     },
-    [ready, moving],
+    [world, moving],
   );
 
   if (!ready || !hud) {
@@ -199,7 +187,7 @@ export default function BattleScreen() {
   const panelH = panelOpen ? Math.max(PANEL_MIN_H, Math.round(height * PANEL_HEIGHT_RATIO)) : BOTTOM_BAR_H;
   const sceneH = height - panelH + 18; // panel art overlaps the dirt a little
   const viewport = { width, height: sceneH, topInset: 58, groundBand: Math.max(36, sceneH * 0.14) };
-  const w = ready.world;
+  const w = world;
 
   return (
     <View style={styles.root}>
@@ -214,6 +202,7 @@ export default function BattleScreen() {
           onTapWorld={onTapWorld}
         />
         <View style={styles.hud} pointerEvents="box-none">
+          <EdgeArrow side="left" label="기니도시" onPress={onGoCity} />
           <HUD
             hud={hud}
             onSpeed={() => {
@@ -259,6 +248,14 @@ export default function BattleScreen() {
               <Text style={styles.prepText}>다음 웨이브까지 {Math.max(0, Math.ceil(4 - hud.phaseTime))}초 · 지금 강화하세요!</Text>
             </View>
           )}
+          {hud.phase === "cleared" && (
+            <View style={styles.nextWaveRow} pointerEvents="box-none">
+              <Pressable style={styles.nextWaveBtn} onPress={onNextWave}>
+                <NineSlice slice={kit.buttonGreen} scale={0.4} />
+                <Text style={styles.nextWaveText}>다음 웨이브 ▶</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
         {banner && <Banner banner={banner} />}
         {hud.paused && (
@@ -294,8 +291,7 @@ export default function BattleScreen() {
             {(
               [
                 ["units", "유닛 소환"],
-                ["wall", "성벽 강화"],
-                ["floors", "층 확장"],
+                ["floors", "성벽 강화"],
                 ["facilities", "방어시설"],
               ] as const
             ).map(([id, label]) => (
@@ -331,6 +327,9 @@ const styles = StyleSheet.create({
   devBtnText: { fontFamily: fonts.bold, fontSize: 11, color: "#fff" },
   prepTag: { alignSelf: "center", marginTop: 6, backgroundColor: "rgba(61,81,58,0.8)", paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12 },
   prepText: { fontFamily: fonts.bold, color: colors.cream, fontSize: 12 },
+  nextWaveRow: { alignItems: "center", marginTop: 8 },
+  nextWaveBtn: { minWidth: 180, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 20, paddingTop: 5, paddingBottom: 9, ...shadow },
+  nextWaveText: { fontFamily: fonts.bold, color: colors.cream, fontSize: 16 },
   pauseVeil: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.25)", alignItems: "center", justifyContent: "center" },
   pauseText: { fontFamily: fonts.bold, color: "#fff", fontSize: 28 },
   bottom: { marginTop: -18 },

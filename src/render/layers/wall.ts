@@ -3,17 +3,18 @@
 // procedural version in that tier's palette — so art can land one part at a time.
 import { Skia } from "@shopify/react-native-skia";
 import { wallStageCovers, wallStages, wallParts, type WallPart, unitSprites } from "../../assets/manifest";
+import { FLAGS } from "../../game/config/wall";
 import type { Rect, WallLayout } from "../../game/wall/wallModel";
-import type { Defender, World, WallTier } from "../../game/types";
+import type { Defender, FlagKind, World, WallTier } from "../../game/types";
 import { hurtPaint, color, drawFrame, fill, fillRect, loopFrame, onceFrame, stroke, strokeRect, sx, sy, sz, wrect, type RenderCtx } from "../context";
 
-type Palette = { body: string; dark: string; light: string; line: string; trim: string; roof: string; flag: string };
+type Palette = { body: string; dark: string; light: string; line: string; trim: string; roof: string };
 
 export const PALETTES: Record<WallTier, Palette> = {
-  0: { body: "#c08045", dark: "#82522a", light: "#e0a463", line: "#4a2c16", trim: "#8e6034", roof: "#b5562e", flag: "#d8443a" },
-  1: { body: "#aaa59c", dark: "#6f6b65", light: "#d2cdc3", line: "#3e3a36", trim: "#8b8780", roof: "#5a7fb0", flag: "#3d74c9" },
-  2: { body: "#8f9aae", dark: "#566176", light: "#bcc6d8", line: "#2c3240", trim: "#c9a04a", roof: "#3a5594", flag: "#6a3fb5" },
-  3: { body: "#f0c65a", dark: "#b8862a", light: "#ffe79a", line: "#6b4a10", trim: "#fff4c8", roof: "#d04a3a", flag: "#e2332f" },
+  0: { body: "#c08045", dark: "#82522a", light: "#e0a463", line: "#4a2c16", trim: "#8e6034", roof: "#b5562e" },
+  1: { body: "#aaa59c", dark: "#6f6b65", light: "#d2cdc3", line: "#3e3a36", trim: "#8b8780", roof: "#5a7fb0" },
+  2: { body: "#8f9aae", dark: "#566176", light: "#bcc6d8", line: "#2c3240", trim: "#c9a04a", roof: "#3a5594" },
+  3: { body: "#f0c65a", dark: "#b8862a", light: "#ffe79a", line: "#6b4a10", trim: "#fff4c8", roof: "#d04a3a" },
 };
 
 function hasPart(ctx: RenderCtx, tier: WallTier, part: WallPart): boolean {
@@ -161,52 +162,66 @@ function tower(ctx: RenderCtx, L: WallLayout, p: Palette, defenderInTower: Defen
   ctx.canvas.drawPath(roof.build(), color(stroke, p.line));
 }
 
-function banner(ctx: RenderCtx, L: WallLayout, p: Palette) {
+/** Small vector glyph per buff, drawn centred on the pennant cloth. */
+function flagIcon(ctx: RenderCtx, kind: FlagKind, cx: number, cy: number, c: string) {
+  const r = 5;
+  switch (kind) {
+    case "attack": {
+      const t = Skia.PathBuilder.Make();
+      t.moveTo(sx(ctx, cx), sy(ctx, cy + r));
+      t.lineTo(sx(ctx, cx - r * 0.8), sy(ctx, cy - r * 0.6));
+      t.lineTo(sx(ctx, cx + r * 0.8), sy(ctx, cy - r * 0.6));
+      t.close();
+      ctx.canvas.drawPath(t.build(), color(fill, c));
+      break;
+    }
+    case "haste": {
+      const b = Skia.PathBuilder.Make();
+      b.moveTo(sx(ctx, cx + r * 0.45), sy(ctx, cy + r));
+      b.lineTo(sx(ctx, cx - r * 0.35), sy(ctx, cy + r * 0.1));
+      b.lineTo(sx(ctx, cx + r * 0.1), sy(ctx, cy + r * 0.1));
+      b.lineTo(sx(ctx, cx - r * 0.45), sy(ctx, cy - r));
+      b.lineTo(sx(ctx, cx + r * 0.35), sy(ctx, cy - r * 0.1));
+      b.lineTo(sx(ctx, cx - r * 0.1), sy(ctx, cy - r * 0.1));
+      b.close();
+      ctx.canvas.drawPath(b.build(), color(fill, c));
+      break;
+    }
+    case "gold": {
+      ctx.canvas.drawCircle(sx(ctx, cx), sy(ctx, cy), sz(ctx, r), color(fill, c));
+      stroke.setStrokeWidth(Math.max(1, sz(ctx, 1)));
+      ctx.canvas.drawCircle(sx(ctx, cx), sy(ctx, cy), sz(ctx, r * 0.55), color(stroke, FLAGS.gold.cloth));
+      break;
+    }
+    case "valor": {
+      stroke.setStrokeWidth(Math.max(1.5, sz(ctx, 2)));
+      const cv = color(stroke, c);
+      ctx.canvas.drawLine(sx(ctx, cx - r), sy(ctx, cy + r * 0.4), sx(ctx, cx), sy(ctx, cy - r * 0.5), cv);
+      ctx.canvas.drawLine(sx(ctx, cx), sy(ctx, cy - r * 0.5), sx(ctx, cx + r), sy(ctx, cy + r * 0.4), cv);
+      break;
+    }
+  }
+}
+
+/** Buff banner: a flat-vector pennant (no generated art) whose color + glyph show the active flag. */
+function banner(ctx: RenderCtx, L: WallLayout, p: Palette, kind: FlagKind) {
   const x = L.tower ? L.tower.x + L.tower.w / 2 : L.width * 0.2;
   const base = L.tower ? L.tower.y + L.tower.h + 18 + L.tier * 4 : L.bodyTop + L.battlement.h;
   const poleH = 36;
-  if (partImage(ctx, L.tier, "banner", { x: x - 6, y: base - 2, w: 34, h: 46 })) return;
+  const def = FLAGS[kind];
   fillRect(ctx, x - 1.5, base, 3, poleH, "#5b3a1e");
-  const flag = Skia.PathBuilder.Make();
   const wave = Math.sin(ctx.t * 5) * 3;
+  const flag = Skia.PathBuilder.Make();
   flag.moveTo(sx(ctx, x + 1.5), sy(ctx, base + poleH));
   flag.quadTo(sx(ctx, x + 14), sy(ctx, base + poleH - 3 + wave), sx(ctx, x + 28), sy(ctx, base + poleH - 2 - wave));
   flag.lineTo(sx(ctx, x + 22), sy(ctx, base + poleH - 9));
   flag.lineTo(sx(ctx, x + 28), sy(ctx, base + poleH - 17 + wave));
   flag.quadTo(sx(ctx, x + 14), sy(ctx, base + poleH - 15 - wave), sx(ctx, x + 1.5), sy(ctx, base + poleH - 16));
   flag.close();
-  ctx.canvas.drawPath(flag.build(), color(fill, p.flag));
+  ctx.canvas.drawPath(flag.build(), color(fill, def.cloth));
   stroke.setStrokeWidth(Math.max(1, sz(ctx, 1.5)));
   ctx.canvas.drawPath(flag.build(), color(stroke, p.line));
-}
-
-function turret(ctx: RenderCtx, w: World, L: WallLayout, p: Palette) {
-  const t = L.turret!;
-  const recoil = w.turretAttackTime < 0.15 ? (0.15 - w.turretAttackTime) * 40 : 0;
-  if (partImage(ctx, L.tier, "turret", { x: t.x - 30 - recoil, y: t.y - 4, w: 58, h: 42 })) return;
-  fillRect(ctx, t.x - 14, t.y, 28, 14, p.dark);
-  strokeRect(ctx, t.x - 14, t.y, 28, 14, p.line);
-  // Ballista: stock + bow arms.
-  fillRect(ctx, t.x - 12 - recoil, t.y + 16, 40, 6, "#7a4e26");
-  strokeRect(ctx, t.x - 12 - recoil, t.y + 16, 40, 6, p.line);
-  stroke.setStrokeWidth(Math.max(1, sz(ctx, 3)));
-  const bx = sx(ctx, t.x + 18 - recoil);
-  ctx.canvas.drawLine(bx, sy(ctx, t.y + 19), bx - sz(ctx, 8), sy(ctx, t.y + 36), color(stroke, "#5b3a1e"));
-  ctx.canvas.drawLine(bx, sy(ctx, t.y + 19), bx - sz(ctx, 8), sy(ctx, t.y + 2), color(stroke, "#5b3a1e"));
-}
-
-function cannon(ctx: RenderCtx, w: World, L: WallLayout) {
-  const c = L.cannon!;
-  const recoil = w.cannonAttackTime < 0.2 ? (0.2 - w.cannonAttackTime) * 50 : 0;
-  if (partImage(ctx, L.tier, "cannon", { x: c.x - 20 - recoil, y: c.y - 18, w: 60, h: 46 })) return;
-  const x = c.x - recoil;
-  const barrel = Skia.RRectXY(wrect(ctx, x - 6, c.y - 2, 42, 18), sz(ctx, 8), sz(ctx, 8));
-  ctx.canvas.drawRRect(barrel, color(fill, "#3c3f46"));
-  stroke.setStrokeWidth(Math.max(1, sz(ctx, 2)));
-  ctx.canvas.drawRRect(barrel, color(stroke, "#1e1f24"));
-  fillRect(ctx, x + 30, c.y - 4, 8, 22, "#2d3036");
-  fillRect(ctx, x + 2, c.y + 10, 20, 3, "#7b808a");
-  ctx.canvas.drawCircle(sx(ctx, x - 6), sy(ctx, c.y + 7), sz(ctx, 7), color(fill, "#2d3036"));
+  flagIcon(ctx, kind, x + 13, base + poleH - 8.5 + wave * 0.3, def.icon);
 }
 
 export function drawDefender(ctx: RenderCtx, d: Defender, x: number, y: number, box = 92) {
@@ -277,8 +292,7 @@ function drawStagedWall(ctx: RenderCtx, w: World, L: WallLayout, p: Palette) {
       }
     }
   }
-  if (L.turret) turret(ctx, w, L, p);
-  if (L.cannon) cannon(ctx, w, L);
+  if (L.flagKind) banner(ctx, L, p, L.flagKind);
 }
 
 export function drawWall(ctx: RenderCtx, w: World) {
@@ -302,9 +316,7 @@ export function drawWall(ctx: RenderCtx, w: World) {
   L.floors.forEach((f) => floorLip(ctx, L, f, p));
   battlement(ctx, L, p);
   if (L.tower) tower(ctx, L, p, bySlot.get("tower"));
-  banner(ctx, L, p);
-  if (L.turret) turret(ctx, w, L, p);
-  if (L.cannon) cannon(ctx, w, L);
+  if (L.flagKind) banner(ctx, L, p, L.flagKind);
   if (L.gate) gate(ctx, w, L, p);
 
   if (w.wallHitFlash > 0) {
