@@ -2,8 +2,8 @@
 // Each layer draws its generated image when present in the manifest, otherwise a
 // procedural stand-in in the same palette as the reference art.
 import { Skia, TileMode, vec } from "@shopify/react-native-skia";
-import { backgroundLayers, type BgLayer } from "../../assets/manifest";
-import { color, fill, stroke, type RenderCtx } from "../context";
+import { backgroundLayers, cloudSprites, type BgLayer } from "../../assets/manifest";
+import { color, fill, imagePaint, stroke, type RenderCtx } from "../context";
 
 const skyPaint = Skia.Paint();
 let skyKey = "";
@@ -17,45 +17,89 @@ function drawImageLayer(ctx: RenderCtx, layer: BgLayer, top: number, height: num
   const w = (img.width() / img.height()) * h;
   const offset = ((ctx.cam.x * ctx.cam.zoom * parallax + drift) % w + w) % w;
   for (let x = -offset; x < ctx.vp.width; x += w) {
-    ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, top, w + 1, h), fill);
+    ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, top, w + 1, h), imagePaint);
   }
   return true;
 }
 
-const MEADOW_LINE = 0.853; // where the panorama art meets its own foreground meadow/path
+const PATH_CENTER = 0.79; // middle of the dirt path, as a fraction of the panorama's height
 
 /**
- * Panorama: scaled so its meadow line sits just above the ground. The art's own foreground
- * band (below the meadow line) now carries the floor all the way to the bottom of the
- * screen — there's no separate tileable ground strip layered on top of it any more, since
- * that always came from a different-looking asset and clashed with the panorama's art.
+ * Panorama: positioned so the middle of its dirt path lies on the ground line (the wall's
+ * base); whatever hangs below is hidden by the ground strip (drawGround). It always covers
+ * the screen, and grows and shrinks with the camera zoom (around that line).
  */
 function drawPanorama(ctx: RenderCtx): boolean {
   const src = backgroundLayers.panorama;
   const sheet = src ? ctx.bank.get(src) : undefined;
   if (!sheet) return false;
   const img = sheet.image;
+  const aspect = img.width() / img.height();
   const g = ctx.cam.groundY;
-  // The meadow line's absolute Y position only depends on `g`/zoom (the `h * MEADOW_LINE`
-  // term cancels out of `top + h * MEADOW_LINE`), so `h` can grow freely to reach the
-  // bottom of the viewport without ever moving the meadow line away from the ground.
-  const h = Math.max(
-    (g + 8) / MEADOW_LINE,
-    (g / MEADOW_LINE) * (0.7 + 0.3 * ctx.cam.zoom),
-    // +40 margin so no sliver of the groundBand strip is ever left uncovered.
-    (ctx.vp.height - g + 40 + 12 * ctx.cam.zoom) / (1 - MEADOW_LINE),
-  );
-  const top = g + 8 - h * MEADOW_LINE - 12 * ctx.cam.zoom;
-  const w = (img.width() / img.height()) * h;
-  const x0 = (ctx.vp.width - w) / 2 > 0 ? 0 : -(w - ctx.vp.width) * 0.15;
-  ctx.canvas.drawRect(Skia.XYWHRect(0, 0, ctx.vp.width, Math.max(0, top + 2)), color(fill, "#2fa3f7"));
-  // Backstop in the art's own foreground green, in case rounding ever leaves a sliver
-  // below the image short of the viewport's bottom edge.
-  ctx.canvas.drawRect(Skia.XYWHRect(0, top + h - 4, ctx.vp.width, ctx.vp.height - (top + h) + 8), color(fill, "#7a8734"));
-  for (let x = x0; x < ctx.vp.width; x += w) {
-    ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, top, w + 1, h), fill);
-  }
+  const cover = Math.max(ctx.vp.height, ctx.vp.width / aspect);
+  const zoomed = Math.max(1, 0.8 + 0.95 * ctx.cam.zoom);
+  // The underground view pulls the backdrop out as far as it can still cover the screen.
+  const h = Math.max(g / PATH_CENTER, cover * (zoomed + (1 - zoomed) * ctx.cam.depth));
+  const w = h * aspect;
+  // crop mostly from the right, keeping the village in view; drifts a little as the real-size mine scrolls
+  const scrolled = ctx.cam.x * ctx.cam.zoom + 16 * ctx.cam.zoom + (ctx.vp.leftInset ?? 0);
+  const x = Math.max(ctx.vp.width - w, Math.min(0, (ctx.vp.width - w) * 0.15 - scrolled * 0.12));
+  ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, g - h * PATH_CENTER, w, h), imagePaint);
   return true;
+}
+
+/**
+ * One band of clouds on an endless loop: they enter from the right, cross the sky and come
+ * round again. size = screen widths per source pixel, span = loop length in screen widths,
+ * speed in points per second, low/high = where their undersides sit (fraction of the ground line).
+ */
+type CloudBand = { list: number[]; size: number; span: number; speed: number; parallax: number; low: number; high: number; alpha: number };
+const CLOUD_BANDS: CloudBand[] = [
+  { list: cloudSprites.far, size: 0.0006, span: 2.2, speed: 5, parallax: 0.04, low: 0.42, high: 0.2, alpha: 0.85 },
+  { list: cloudSprites.near, size: 0.00026, span: 3.6, speed: 11, parallax: 0.09, low: 0.34, high: 0.17, alpha: 1 },
+];
+const CLOUD_HEIGHTS = [0.55, 0.1, 0.9, 0.35, 0.75, 0, 1]; // between high (0) and low (1), uneven on purpose
+
+function drawClouds(ctx: RenderCtx) {
+  const { width } = ctx.vp;
+  const zoomed = 0.7 + 0.5 * ctx.cam.zoom;
+  for (const band of CLOUD_BANDS) {
+    const span = width * band.span;
+    band.list.forEach((src, i) => {
+      const img = ctx.bank.get(src)?.image;
+      if (!img) return;
+      const w = img.width() * band.size * width * zoomed;
+      const h = (img.height() / img.width()) * w;
+      const travelled = ctx.t * band.speed + ctx.cam.x * ctx.cam.zoom * band.parallax;
+      // The first cloud of each band starts on screen; the rest queue up behind it.
+      const at = (((i + 0.3) / band.list.length) * span - travelled) % span;
+      const x = (at < 0 ? at + span : at) - w;
+      if (x > width) return;
+      const level = band.high + (band.low - band.high) * CLOUD_HEIGHTS[i % CLOUD_HEIGHTS.length];
+      imagePaint.setAlphaf(band.alpha);
+      ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, ctx.cam.groundY * level - h, w, h), imagePaint);
+    });
+  }
+  imagePaint.setAlphaf(1);
+}
+
+const GROUND_TILE_W = 550; // world units covered by one tile
+const GROUND_DEEPEST = "#522928"; // bottom row of the art (printed by tools/process-ground.mjs)
+
+/** Grass and the dirt under it (top at cam.floorY), repeated sideways with the camera. */
+function drawGround(ctx: RenderCtx) {
+  const src = backgroundLayers.ground;
+  const img = src ? ctx.bank.get(src)?.image : undefined;
+  if (!img) return;
+  const w = GROUND_TILE_W * ctx.cam.zoom;
+  const h = (img.height() / img.width()) * w;
+  const top = ctx.cam.floorY;
+  const bottom = ctx.vp.height + (ctx.vp.floorDepth ?? 0);
+  const offset = ((ctx.cam.x * ctx.cam.zoom) % w + w) % w;
+  if (top + h < bottom) ctx.canvas.drawRect(Skia.XYWHRect(0, top + h - 1, ctx.vp.width, bottom - top - h + 1), color(fill, GROUND_DEEPEST));
+  for (let x = -offset; x < ctx.vp.width; x += w) {
+    ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, 0, img.width(), img.height()), Skia.XYWHRect(x, top, w + 1, h), imagePaint);
+  }
 }
 
 const vignettePaint = Skia.Paint();
@@ -63,7 +107,8 @@ let vignetteKey = "";
 
 /** Soft radial darkening at the screen edges — cheap depth cue, screen-space (ignores camera/shake). */
 export function drawVignette(ctx: RenderCtx) {
-  const { width, height } = ctx.vp;
+  const { width } = ctx.vp;
+  const height = ctx.vp.height + (ctx.vp.floorDepth ?? 0);
   const key = `${width}x${height}`;
   if (key !== vignetteKey) {
     vignetteKey = key;
@@ -184,4 +229,7 @@ export function drawBackground(ctx: RenderCtx) {
     tree(ctx, width * 0.86, horizon + 30 * z, s, "#4f8a3c");
     ctx.canvas.drawPath(hillPath(ctx, g - 8 * z, 16 * z, 70, 90), color(fill, "#8cc063"));
   }
+
+  drawClouds(ctx);
+  drawGround(ctx);
 }

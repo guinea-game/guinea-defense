@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import type { SkTypeface } from "@shopify/react-native-skia";
 import { grantGold, toggleInfiniteGold, togglePause, toggleSpeed } from "../game/engine/world";
@@ -24,6 +25,11 @@ import { kit } from "../ui/kit";
 import { colors, fonts, shadow } from "../ui/theme";
 import { useViewportSize } from "../ui/ViewportFrame";
 import { EdgeArrow } from "../ui/EdgeArrow";
+import { SettingsModal } from "../ui/Settings";
+import { DigButton, HireButton, MinePad, MineViewToggle, type MineView } from "../ui/Mine";
+import { cameraTarget, mineScroll } from "../game/camera";
+import { MINE_PITCH, MINE_REAL } from "../game/config/mine";
+import { digMine, hireMiner } from "../game/engine/mine";
 
 const PANEL_HEIGHT_RATIO = 0.38;
 const BOTTOM_BAR_H = 52;
@@ -50,14 +56,23 @@ function snapshot(w: World): HudState {
 /** `world` is owned by WorldPager and shared with CityScreen/FarmScreen (same gold/ingredient pool). */
 export default function BattleScreen({ world, onGoCity }: { world: World; onGoCity: () => void }) {
   const { width, height } = useViewportSize();
+  const insets = useSafeAreaInsets();
+  // Keep UI out of the notch / rounded corners / home indicator; the canvas stays full-bleed.
+  const padL = insets.left;
+  const padR = insets.right;
   const [ready, setReady] = useState<{ bank: ImageBank; typeface: SkTypeface | null } | null>(null);
   const [progress, setProgress] = useState(0);
   const [hud, setHud] = useState<HudState | null>(snapshot(world));
   const [panelOpen, setPanelOpen] = useState(false);
+  const [underground, setUnderground] = useState(false);
+  const [mineView, setMineView] = useState<MineView>("big");
+  const [minePan, setMinePan] = useState({ x: 0, y: 0 });
   const [tab, setTab] = useState<PanelTab>("units");
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [banner, setBanner] = useState<BannerData | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const pausedBySettings = useRef(false);
   const [, setVersion] = useState(0);
   const lastHud = useRef(0);
   const lastSave = useRef(0);
@@ -142,6 +157,19 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
     [world],
   );
 
+  // The battle holds still while settings are open; a pause the player set themselves stays.
+  const openSettings = () => {
+    pausedBySettings.current = !world.paused;
+    if (!world.paused) togglePause(world);
+    setHud(snapshot(world));
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => {
+    if (pausedBySettings.current && world.paused) togglePause(world);
+    setHud(snapshot(world));
+    setSettingsOpen(false);
+  };
+
   const onNextWave = useCallback(() => {
     if (advanceWave(world)) {
       playSfx("click", 0.5);
@@ -170,6 +198,7 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
       setSelectedSlot(best.id);
       setTab("units");
       setPanelOpen(true);
+      setUnderground(false);
     },
     [world, moving],
   );
@@ -184,10 +213,30 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
   }
 
   // At least PANEL_MIN_H so the cards fit on short landscape phones (~360-400pt tall).
-  const panelH = panelOpen ? Math.max(PANEL_MIN_H, Math.round(height * PANEL_HEIGHT_RATIO)) : BOTTOM_BAR_H;
+  const panelH = (panelOpen ? Math.max(PANEL_MIN_H, Math.round(height * PANEL_HEIGHT_RATIO)) : BOTTOM_BAR_H) + insets.bottom;
   const sceneH = height - panelH + 18; // panel art overlaps the dirt a little
-  const viewport = { width, height: sceneH, topInset: 58, groundBand: Math.max(36, sceneH * 0.14) };
+  const frame = { width, height: sceneH, topInset: 58, groundBand: Math.max(36, sceneH * 0.14), leftInset: padL, floorDepth: height - sceneH, underground };
   const w = world;
+  const real = underground && mineView === "real";
+  const scroll = mineScroll(w.layout, frame);
+  const clampPan = (x: number, y: number) => ({ x: Math.min(scroll.maxX, Math.max(0, x)), y: Math.min(scroll.maxY, Math.max(0, y)) });
+  const pan = clampPan(minePan.x, minePan.y);
+  const viewport = { ...frame, realSize: real ? { panX: pan.x, panY: pan.y } : undefined };
+  // in the whole-mine view the dig button sits on the floor it opens
+  const wholeCam = underground && !real ? cameraTarget(w.layout, viewport) : null;
+  const nextFloorY = wholeCam ? wholeCam.floorY + (MINE_REAL.top + w.save.mine.depth * MINE_PITCH + MINE_REAL.roomH / 2) * wholeCam.zoom : 0;
+
+  const dig = () => {
+    const dug = digMine(w);
+    if (dug) {
+      playSfx("levelup", 0.6);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      setHud(snapshot(w));
+      setVersion((v) => v + 1);
+      saveGame(w.save);
+    }
+    return dug;
+  };
 
   return (
     <View style={styles.root}>
@@ -201,8 +250,7 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
           onFrame={handleEvents}
           onTapWorld={onTapWorld}
         />
-        <View style={styles.hud} pointerEvents="box-none">
-          <EdgeArrow side="left" label="기니도시" onPress={onGoCity} />
+        <View style={[styles.hud, { paddingLeft: padL, paddingRight: padR }]} pointerEvents="box-none">
           <HUD
             hud={hud}
             onSpeed={() => {
@@ -213,13 +261,14 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
               togglePause(w);
               setHud(snapshot(w));
             }}
+            onSettings={openSettings}
             onHome={() => {
               saveGame(w.save);
               router.back();
             }}
           />
           {__DEV__ && (
-            <View style={styles.devRow}>
+            <View style={[styles.devRow, { right: 10 + padR }]}>
               <Text style={styles.devTag}>DEV</Text>
               <Pressable
                 style={styles.devBtn}
@@ -257,6 +306,37 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
             </View>
           )}
         </View>
+        {wholeCam && <DigButton world={w} onDig={dig} style={{ top: nextFloorY - 17 }} />}
+        {real && (
+          <>
+            <DigButton
+              world={w}
+              style={{ bottom: 6 }}
+              onDig={() => {
+                // bring the next floor into view
+                if (dig()) setMinePan(clampPan(pan.x, (w.save.mine.depth - 1) * MINE_PITCH));
+              }}
+            />
+            <MinePad pan={pan} max={{ x: scroll.maxX, y: scroll.maxY }} stepX={scroll.stepX} onPan={(x, y) => setMinePan(clampPan(x, y))} right={padR + 12} bottom={4} />
+          </>
+        )}
+        {underground && (
+          <HireButton
+            world={w}
+            top={84}
+            left={padL + 12}
+            onHire={() => {
+              if (hireMiner(w)) {
+                playSfx("levelup", 0.5);
+                Haptics.selectionAsync().catch(() => {});
+                setHud(snapshot(w));
+                setVersion((v) => v + 1);
+                saveGame(w.save);
+              }
+            }}
+          />
+        )}
+        {underground && <MineViewToggle view={mineView} onChange={setMineView} top={84} right={padR + 12} />}
         {banner && <Banner banner={banner} />}
         {hud.paused && (
           <View style={styles.pauseVeil} pointerEvents="none">
@@ -265,7 +345,7 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
         )}
       </View>
 
-      <View style={[styles.bottom, { height: panelH }]}>
+      <View style={[styles.bottom, { height: panelH, paddingLeft: padL, paddingRight: padR, paddingBottom: insets.bottom }]}>
         {panelOpen ? (
           <UpgradePanel
             world={w}
@@ -287,7 +367,6 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
           />
         ) : (
           <View style={styles.bar}>
-            <NineSlice slice={kit.panelBrown} scale={0.4} />
             {(
               [
                 ["units", "유닛 소환"],
@@ -302,15 +381,29 @@ export default function BattleScreen({ world, onGoCity }: { world: World; onGoCi
                   playSfx("click", 0.4);
                   setTab(id);
                   setPanelOpen(true);
+                  setUnderground(false);
                 }}
               >
                 <NineSlice slice={kit.buttonCream} scale={0.32} />
                 <Text style={styles.barText}>{label}</Text>
               </Pressable>
             ))}
+            <Pressable
+              style={styles.barBtn}
+              onPress={() => {
+                playSfx("click", 0.4);
+                setUnderground((v) => !v);
+              }}
+            >
+              <NineSlice slice={underground ? kit.buttonGreen : kit.buttonCream} scale={0.32} />
+              <Text style={[styles.barText, underground && { color: colors.cream }]}>{underground ? "지상으로" : "지하광산"}</Text>
+            </Pressable>
           </View>
         )}
       </View>
+      {/* level with the bottom bar's buttons; rides on top of the panel while one is open */}
+      <EdgeArrow side="left" label="기니도시" onPress={onGoCity} bottom={panelOpen ? panelH : insets.bottom + 6} />
+      {settingsOpen && <SettingsModal onClose={closeSettings} />}
     </View>
   );
 }

@@ -27,6 +27,7 @@ export async function loadGame(): Promise<SaveData> {
       research: { ...base.research, ...parsed.research },
       expedition: { ...base.expedition, ...parsed.expedition },
       farm: { ...base.farm, ...parsed.farm, plots: parsed.farm?.plots ?? base.farm.plots },
+      mine: { ...base.mine, ...parsed.mine },
       version: 1,
     };
   } catch {

@@ -3,6 +3,7 @@ import { isBossWave } from "../game/config/waves";
 import type { WavePhase } from "../game/types";
 import { ProgressBar } from "./ProgressBar";
 import { StrokedText } from "./StrokedText";
+import { SettingsButton } from "./Settings";
 import { NineSlice } from "./NineSlice";
 import { icons, kit } from "./kit";
 import { colors, fonts, shadow, shadowSm } from "./theme";
@@ -29,7 +30,7 @@ export function formatGold(n: number) {
   return `${Math.floor(n)}`;
 }
 
-export function HUD({ hud, onSpeed, onPause, onHome }: { hud: HudState; onSpeed: () => void; onPause: () => void; onHome: () => void }) {
+export function HUD({ hud, onSpeed, onPause, onHome, onSettings }: { hud: HudState; onSpeed: () => void; onPause: () => void; onHome: () => void; onSettings: () => void }) {
   const boss = isBossWave(hud.wave);
   return (
     <View style={styles.row} pointerEvents="box-none">
@@ -70,6 +71,7 @@ export function HUD({ hud, onSpeed, onPause, onHome }: { hud: HudState; onSpeed:
         <NineSlice slice={kit.buttonCream} scale={0.35} />
         <Text style={styles.smallBtnText}>{hud.paused ? "▶" : "II"}</Text>
       </Pressable>
+      <SettingsButton onPress={onSettings} />
     </View>
   );
 }

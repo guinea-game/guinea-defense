@@ -2,6 +2,7 @@ import { MONSTERS } from "../config/monsters";
 import { KNIGHT, RANGED, levelMul } from "../config/units";
 import { DEFEATED_TIME, PREP_TIME, buildWave, isBossWave, waveDamageMul, waveHpMul, waveReward } from "../config/waves";
 import { DIE_TIME, addEffect, addText, critMul, damageMonster, damageWall, frontMostTarget, isAlive, rollCrit } from "./combat";
+import { stepMine } from "./mine";
 import { fire, stepProjectiles } from "./projectiles";
 import { SPAWN_DISTANCE, knightHomeX } from "./world";
 import type { Knight, Monster, MonsterKind, World } from "../types";
@@ -18,6 +19,7 @@ export function step(w: World, dt: number) {
   stepKnights(w, dt);
   stepProjectiles(w, dt);
   stepFx(w, dt);
+  stepMine(w, dt);
 }
 
 // ── waves ────────────────────────────────────────────────────────────────────

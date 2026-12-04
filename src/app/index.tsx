@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadGame, resetGame, saveGame } from "../game/save";
 import type { SaveData } from "../game/types";
 import { GameButton } from "../ui/GameButton";
@@ -12,10 +13,13 @@ import { fonts, shadowSm } from "../ui/theme";
 import { playBgm } from "../runtime/sound";
 import { titleBackground } from "../assets/manifest";
 import { useViewportSize } from "../ui/ViewportFrame";
+import { SettingsButton, SettingsModal } from "../ui/Settings";
 
 export default function TitleScreen() {
   const [save, setSave] = useState<SaveData | null>(null);
   const { width, height } = useViewportSize();
+  const insets = useSafeAreaInsets();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Gentle idle bob for the crown — a small bit of motion keeps the title screen from feeling static.
   const bob = useSharedValue(0);
@@ -74,6 +78,8 @@ export default function TitleScreen() {
           </Text>
         ) : null}
       </View>
+      <SettingsButton onPress={() => setSettingsOpen(true)} style={[styles.settings, { top: 12 + insets.top, right: 12 + insets.right }]} />
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </View>
   );
 }
@@ -81,6 +87,7 @@ export default function TitleScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#2fa3f7" },
   background: { position: "absolute", top: 0, left: 0 },
+  settings: { position: "absolute" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   logoRow: { flexDirection: "row", marginBottom: -12 },
   crown: { width: 56, height: 44, resizeMode: "contain" },

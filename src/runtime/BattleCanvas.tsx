@@ -67,7 +67,7 @@ export function BattleCanvas({ world, bank, typeface, viewport, drawOptions, onF
         (canvas) => {
           drawWorld({ canvas, cam, vp, bank: L.bank, font: L.fonts.font, fontBig: L.fonts.fontBig, t: (Date.now() - t0) / 1000 }, w, L.drawOptions);
         },
-        { width: vp.width, height: vp.height },
+        { width: vp.width, height: vp.height + (vp.floorDepth ?? 0) },
       );
       setPicture(pic);
       const events = w.events.splice(0);
@@ -98,7 +98,7 @@ export function BattleCanvas({ world, bank, typeface, viewport, drawOptions, onF
 
   return (
     <GestureDetector gesture={tap}>
-      <View style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, { bottom: -(viewport.floorDepth ?? 0) }]}>
         <Canvas style={StyleSheet.absoluteFill}>{picture && <Picture picture={picture} />}</Canvas>
       </View>
     </GestureDetector>

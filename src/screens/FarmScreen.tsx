@@ -3,6 +3,7 @@
 // rendered as stylized tiles + a countdown, not literal growing-plant sprites.
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { spendableGold } from "../game/engine/world";
 import { plantCrop, harvestCrop, plotProgress } from "../game/engine/farm";
 import { CROPS } from "../game/config/farm";
@@ -93,6 +94,7 @@ export function FarmScreen({ world, active, onBack }: { world: World; active: bo
   const [, setVersion] = useState(0);
   const [picking, setPicking] = useState<number | null>(null);
   const bump = () => setVersion((v) => v + 1);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (!active) return;
@@ -105,7 +107,7 @@ export function FarmScreen({ world, active, onBack }: { world: World; active: bo
       <Image source={backgroundLayers.panorama} resizeMode="cover" style={StyleSheet.absoluteFill} />
       <View style={styles.tint} />
       <EdgeArrow side="right" label="기니도시" onPress={onBack} />
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { top: 10 + insets.top, left: 14 + insets.left, right: 14 + insets.right }]}>
         <View style={styles.goldPill}>
           <Image source={icons.gold} style={styles.goldIcon} />
           <Text style={styles.goldText}>{formatGold(spendableGold(world))}</Text>

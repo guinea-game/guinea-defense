@@ -1,5 +1,6 @@
 // Thin audio layer over expo-audio. Game events → sfx, with per-key throttling so a
 // volley of arrows doesn't turn into noise. BGM swaps between field and boss tracks.
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 
 const SFX = {
@@ -37,6 +38,36 @@ const reg = ((globalThis as { __gdAudio?: Registry }).__gdAudio ??= {
 
 setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
 
+// Kept apart from the game save, so "처음부터" doesn't reset it.
+const MUSIC_KEY = "guinea-defense.music.v1";
+// `null` until the stored choice is read — music waits, so a muted player never hears a blip.
+let musicOn: boolean | null = null;
+
+AsyncStorage.getItem(MUSIC_KEY)
+  .catch(() => null)
+  .then((v) => {
+    if (musicOn !== null) return;
+    musicOn = v !== "off";
+    syncBgm();
+  });
+
+function syncBgm() {
+  try {
+    if (musicOn) reg.bgm?.play();
+    else reg.bgm?.pause();
+  } catch {}
+}
+
+export function isMusicEnabled() {
+  return musicOn !== false;
+}
+
+export function setMusicEnabled(on: boolean) {
+  musicOn = on;
+  syncBgm();
+  AsyncStorage.setItem(MUSIC_KEY, on ? "on" : "off").catch(() => {});
+}
+
 let cursor = 0;
 
 export function playSfx(key: SfxKey, volume = 0.6) {
@@ -71,7 +102,7 @@ export function playBgm(key: BgmKey) {
     const p = createAudioPlayer(BGM[key]);
     p.loop = true;
     p.volume = reg.muted ? 0 : 0.35;
-    p.play();
+    if (musicOn) p.play();
     reg.bgm = p;
   } catch {
     reg.bgm = null;

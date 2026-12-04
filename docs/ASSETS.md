@@ -17,7 +17,12 @@ manifest에 이미지가 없는 부품은 렌더러가 코드로 그린 대체 �
 | `assets/defense/wall/wood/stages/stage<N>-cover<F>.webp` | 각 단계·층의 **앞 난간 누끼** (말뚝·성가퀴만, 틈은 투명). 기니 위에 덮어 그려 난간 뒤에 선 것처럼 보이게 함 | `npx tsx tools/make-all-covers.mts`로 생성 |
 | `assets/defense/wall/wood/stages/stage1~4.webp` | 나무 성벽 완성형 요새 1~4층. 층 업그레이드 시 이미지를 통째로 교체. 배치 자리·난간 영역 규격은 `src/game/config/wallStages.ts` | Higgsfield 생성 (사용자 레퍼런스 기반) |
 | `assets/defense/wall/<tier>/<part>.webp` | 성벽 부품: floor, battlement, plinth, gate, tower (turret/cannon/banner는 미사용 — 깃발은 코드로 그리는 벡터) | Higgsfield 생성 |
-| `assets/defense/bg/bg-panorama.webp` | 하늘 + 원경 산 + 풍차 마을 언덕 (초원선은 높이의 85.3%, 1824×862) | 사용자 제공 이미지 |
+| `assets/defense/bg/bg-panorama.webp` | 하늘(구름 없음) + 설산 + 풍차 마을·성 + 흙길 + 초원 (1824×862, 아랫단이 바닥 잔디 띠와 맞닿음) | 사용자 제공 이미지 |
+| `assets/defense/bg/ground.webp` | 바닥: 잔디 + 아래로 깊은 흙 (929×1380, 가로로만 반복). `node tools/process-ground.mjs <원본> assets/defense/bg/ground.webp`로 가공 (흰 배경 투명 처리, 좌우 이음매 보정) | 사용자 제공 이미지 |
+| `assets/defense/mine/*.webp` | 지하 광산: 방(room)·암반(rock)·입구와 광차·광석·소품. `node tools/process-mine.mjs <에셋 시트> assets/defense/mine` (macOS 14+, 배경 제거는 기기 내 Vision) | 사용자 제공 이미지 |
+| `assets/shared/guinea/guinea-explorer-hamster-idle-strip.webp` (광부) | 광부 기니 임시 그림. 곡괭이·불꽃은 코드로 그림 (`src/render/layers/mine.ts`) | 기니 키우기 공용 에셋 |
+| `assets/defense/monsters/{mushroom,boss-mushroom}-{idle,hit,die}-strip.webp` | 발이 땅에 닿도록 다시 자른 버섯. `node tools/ground-mob.mjs assets/defense/monsters <원본 스트립>...` | `assets/shared/monsters` 원본 가공 |
+| `assets/defense/bg/clouds/big1~6.webp`, `small1~7.webp` | 전투 배경 위를 흘러가는 구름 (가까운 층 6 + 먼 층 7). `node tools/process-clouds.mjs <시트> assets/defense/bg/clouds <접두어> [붙일 간격px]` (큰 구름 `big 4`, 작은 구름 `small`) | 사용자 제공 이미지 |
 | `assets/defense/bg/title.webp` | 타이틀 화면 전용 배경 (1824×862, ~19:9 — 폰 뷰포트 비율과 거의 일치) | 사용자 제공 이미지 |
 | `public/canvaskit.wasm` | 웹 Skia 런타임 (`npx setup-skia-web`) | @shopify/react-native-skia |
 

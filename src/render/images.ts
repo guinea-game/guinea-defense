@@ -3,6 +3,7 @@ import { Skia, type SkImage, type SkTypeface } from "@shopify/react-native-skia"
 import {
   allImageSources,
   effectSprites,
+  minerSprite,
   monsterSprites,
   projectileSprites,
   unitSprites,
@@ -23,6 +24,7 @@ function stripsBySource(): Map<number, Strip> {
   Object.values(unitSprites).forEach((u) => [u.idle, u.attack, u.walk, u.cheer].forEach(add));
   Object.values(effectSprites).forEach(add);
   Object.values(projectileSprites).forEach(add);
+  add(minerSprite);
   return map;
 }
 

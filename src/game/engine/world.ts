@@ -40,6 +40,7 @@ export function defaultSave(): SaveData {
     research: { ...EMPTY_RESEARCH },
     expedition: { active: null, discovered: [] },
     farm: { plots: Array.from({ length: FARM_PLOT_COUNT }, () => ({ crop: null, plantedAt: null })) },
+    mine: { depth: 0, miners: 0 },
   };
 }
 

@@ -76,6 +76,8 @@ export type SaveData = {
   expedition: { active: ExpeditionRun | null; discovered: GuineaVariantKind[] };
   /** Farm: fixed set of plots. */
   farm: { plots: FarmPlot[] };
+  /** Underground mine: floors dug and miner guineas hired. */
+  mine: { depth: number; miners: number };
 };
 
 export type MonsterState = "walk" | "attack" | "die";

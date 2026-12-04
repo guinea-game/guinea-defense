@@ -3,6 +3,7 @@
 // Farm page (one swipe further left) instead of opening a panel.
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { spendableGold } from "../game/engine/world";
 import { doResearch, researchCost } from "../game/engine/lab";
 import { RESEARCH } from "../game/config/research";
@@ -180,6 +181,7 @@ export function CityScreen({ world, active, onGoBattle, onGoFarm }: { world: Wor
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
+  const insets = useSafeAreaInsets();
 
   // Keep expedition countdowns / etc. visibly ticking while this panel is open.
   useEffect(() => {
@@ -192,7 +194,7 @@ export function CityScreen({ world, active, onGoBattle, onGoFarm }: { world: Wor
     <View style={styles.root}>
       <Image source={backgroundLayers.panorama} resizeMode="cover" style={StyleSheet.absoluteFill} />
       <View style={styles.tint} />
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: 10 + insets.top, paddingLeft: 14 + insets.left, paddingRight: 14 + insets.right }]}>
         <View style={styles.goldPill}>
           <Image source={icons.gold} style={styles.goldIcon} />
           <Text style={styles.goldText}>{formatGold(spendableGold(world))}</Text>
@@ -202,7 +204,7 @@ export function CityScreen({ world, active, onGoBattle, onGoFarm }: { world: Wor
         </StrokedText>
       </View>
 
-      <View style={styles.grid}>
+      <View style={[styles.grid, { paddingLeft: 20 + insets.left, paddingRight: 20 + insets.right, paddingBottom: 20 + insets.bottom }]}>
         {BUILDINGS.map((b) => (
           <Pressable
             key={b.id}
@@ -223,7 +225,7 @@ export function CityScreen({ world, active, onGoBattle, onGoFarm }: { world: Wor
       <EdgeArrow side="left" label="농장" onPress={onGoFarm} />
 
       {open && (
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right, paddingBottom: 8 + insets.bottom }]}>
           <NineSlice slice={kit.panelLarge} scale={0.4} />
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{BUILDINGS.find((b) => b.id === open)!.name}</Text>

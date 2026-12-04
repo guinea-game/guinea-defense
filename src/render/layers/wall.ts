@@ -6,7 +6,7 @@ import { wallStageCovers, wallStages, wallParts, type WallPart, unitSprites } fr
 import { FLAGS } from "../../game/config/wall";
 import type { Rect, WallLayout } from "../../game/wall/wallModel";
 import type { Defender, FlagKind, World, WallTier } from "../../game/types";
-import { hurtPaint, color, drawFrame, fill, fillRect, loopFrame, onceFrame, stroke, strokeRect, sx, sy, sz, wrect, type RenderCtx } from "../context";
+import { hurtPaint, color, drawFrame, fill, fillRect, imagePaint, loopFrame, onceFrame, stroke, strokeRect, sx, sy, sz, wrect, type RenderCtx } from "../context";
 
 type Palette = { body: string; dark: string; light: string; line: string; trim: string; roof: string };
 
@@ -33,9 +33,9 @@ function partImage(ctx: RenderCtx, tier: WallTier, part: WallPart, r: Rect, srcT
   if (!sheet) return false;
   const img = sheet.image;
   const ih = img.height();
-  fill.setAlphaf(alpha);
-  ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, ih * srcTop, img.width(), ih * (srcBottom - srcTop)), wrect(ctx, r.x, r.y, r.w, r.h), fill);
-  fill.setAlphaf(1);
+  imagePaint.setAlphaf(alpha);
+  ctx.canvas.drawImageRect(img, Skia.XYWHRect(0, ih * srcTop, img.width(), ih * (srcBottom - srcTop)), wrect(ctx, r.x, r.y, r.w, r.h), imagePaint);
+  imagePaint.setAlphaf(1);
   return true;
 }
 
@@ -258,7 +258,7 @@ function drawStagedWall(ctx: RenderCtx, w: World, L: WallLayout, p: Palette) {
     const img = sheet.image;
     const src = Skia.XYWHRect(0, 0, img.width(), img.height());
     const dst = wrect(ctx, 0, 0, st.w, st.h);
-    ctx.canvas.drawImageRect(img, src, dst, fill);
+    ctx.canvas.drawImageRect(img, src, dst, imagePaint);
     if (flash) {
       hurtPaint.setAlphaf(flash);
       ctx.canvas.drawImageRect(img, src, dst, hurtPaint);
@@ -284,11 +284,11 @@ function drawStagedWall(ctx: RenderCtx, w: World, L: WallLayout, p: Palette) {
       const dst = wrect(ctx, c.rect.x, c.rect.y, c.rect.w, c.rect.h);
       if (cut) {
         const ci = cut.image;
-        ctx.canvas.drawImageRect(ci, Skia.XYWHRect(0, 0, ci.width(), ci.height()), dst, fill);
+        ctx.canvas.drawImageRect(ci, Skia.XYWHRect(0, 0, ci.width(), ci.height()), dst, imagePaint);
       } else if (sheet) {
         const img = sheet.image;
         const [l, r, b, t] = c.src;
-        ctx.canvas.drawImageRect(img, Skia.XYWHRect(l, img.height() - t, r - l, t - b), dst, fill);
+        ctx.canvas.drawImageRect(img, Skia.XYWHRect(l, img.height() - t, r - l, t - b), dst, imagePaint);
       }
     }
   }

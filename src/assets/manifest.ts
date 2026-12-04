@@ -21,6 +21,7 @@ const strip = (src: number, frames: number, frameW = 160, frameH = frameW, durat
 });
 
 // ── monsters (reused from 기니 키우기, faces left) ─────────────────────────────
+// assets/defense/monsters holds the ones re-cut to stand on the ground (tools/ground-mob.mjs).
 type MonsterSheet = { idle: Strip; hit: Strip; die: Strip };
 const mob = (idle: number, hit: number, die: number, frames = 4, dieFrames = frames, hitFrames = frames): MonsterSheet => ({
   idle: strip(idle, frames, 160, 160, 0.65),
@@ -32,13 +33,13 @@ export const monsterSprites: Record<MonsterKind, MonsterSheet> = {
   slime: mob(require("../../assets/shared/monsters/slime-idle-strip.webp"), require("../../assets/shared/monsters/slime-hit-strip.webp"), require("../../assets/shared/monsters/slime-die-strip.webp"), 5),
   carrot: mob(require("../../assets/shared/monsters/carrot-rabbit-idle-strip.webp"), require("../../assets/shared/monsters/carrot-rabbit-hit-strip.webp"), require("../../assets/shared/monsters/carrot-rabbit-die-strip.webp")),
   potato: mob(require("../../assets/shared/monsters/little-potato-idle-strip.webp"), require("../../assets/shared/monsters/little-potato-hit-strip.webp"), require("../../assets/shared/monsters/little-potato-die-strip.webp")),
-  mushroom: mob(require("../../assets/shared/monsters/mushroom-idle-strip.webp"), require("../../assets/shared/monsters/mushroom-hit-strip.webp"), require("../../assets/shared/monsters/mushroom-die-strip.webp"), 5),
+  mushroom: mob(require("../../assets/defense/monsters/mushroom-idle-strip.webp"), require("../../assets/defense/monsters/mushroom-hit-strip.webp"), require("../../assets/defense/monsters/mushroom-die-strip.webp"), 5),
   chick: mob(require("../../assets/shared/monsters/chick-egg-idle-strip.webp"), require("../../assets/shared/monsters/chick-egg-hit-strip.webp"), require("../../assets/shared/monsters/chick-egg-die-strip.webp")),
   beetle: mob(require("../../assets/shared/monsters/armor-beetle-idle-strip.webp"), require("../../assets/shared/monsters/armor-beetle-hit-strip.webp"), require("../../assets/shared/monsters/armor-beetle-die-strip.webp")),
   bee: mob(require("../../assets/shared/monsters/bee-idle-strip.webp"), require("../../assets/shared/monsters/bee-hit-strip.webp"), require("../../assets/shared/monsters/bee-die-strip.webp")),
   bossPotato: mob(require("../../assets/shared/monsters/boss-potato-idle-strip.webp"), require("../../assets/shared/monsters/boss-potato-hit-strip.webp"), require("../../assets/shared/monsters/boss-potato-die-strip.webp")),
   bossCarrot: mob(require("../../assets/shared/monsters/boss-carrot-giant-idle-strip.webp"), require("../../assets/shared/monsters/boss-carrot-giant-hit-strip.webp"), require("../../assets/shared/monsters/boss-carrot-giant-die-strip.webp")),
-  bossMushroom: mob(require("../../assets/shared/monsters/boss-mushroom-idle-strip.webp"), require("../../assets/shared/monsters/boss-mushroom-hit-strip.webp"), require("../../assets/shared/monsters/boss-mushroom-die-strip.webp")),
+  bossMushroom: mob(require("../../assets/defense/monsters/boss-mushroom-idle-strip.webp"), require("../../assets/defense/monsters/boss-mushroom-hit-strip.webp"), require("../../assets/defense/monsters/boss-mushroom-die-strip.webp")),
   bossSlime: mob(require("../../assets/shared/monsters/boss-slime-idle-strip.webp"), require("../../assets/shared/monsters/boss-slime-hit-strip.webp"), require("../../assets/shared/monsters/boss-slime-die-strip.webp"), 4, 5, 5),
   bossChick: mob(require("../../assets/shared/monsters/boss-chick-idle-strip.webp"), require("../../assets/shared/monsters/boss-chick-hit-strip.webp"), require("../../assets/shared/monsters/boss-chick-die-strip.webp")),
 };
@@ -69,6 +70,9 @@ export const unitSprites: Record<UnitKind, UnitSheet> = {
     attack: U(require("../../assets/defense/units/knight/knight-attack-strip.webp"), 0.32),
   },
 };
+
+// the mine's workers: the explorer guinea from the shared set, until miners get their own art
+export const minerSprite = strip(require("../../assets/shared/guinea/guinea-explorer-hamster-idle-strip.webp"), 4, 160, 160, 0.8);
 
 // ── effects (pixelfx exports from 기니 키우기) ─────────────────────────────────
 export const effectSprites: Partial<Record<EffectKind, Strip>> = {
@@ -139,11 +143,61 @@ export const wallStageCovers: Partial<Record<WallTier, number[][]>> = {
 };
 
 // ── background layers (side view; null → procedural fallback) ─────────────────
-// panorama = sky + distant mountain + village hills + meadow (meadow line at 85% of its height).
-export type BgLayer = "panorama" | "sky" | "far" | "mid" | "fore";
+// panorama = sky + distant mountain + village hills + path + meadow; its bottom meets the ground strip.
+// ground = grass with deep dirt under it, repeated sideways along the bottom of the scene.
+export type BgLayer = "panorama" | "ground" | "sky" | "far" | "mid" | "fore";
 export const backgroundLayers: Partial<Record<BgLayer, number>> = {
   panorama: require("../../assets/defense/bg/bg-panorama.webp"),
+  ground: require("../../assets/defense/bg/ground.webp"),
 };
+
+// Clouds drifting over the battle panorama, cut by tools/process-clouds.mjs.
+export const cloudSprites: { far: number[]; near: number[] } = {
+  far: [
+    require("../../assets/defense/bg/clouds/small1.webp"),
+    require("../../assets/defense/bg/clouds/small4.webp"),
+    require("../../assets/defense/bg/clouds/small2.webp"),
+    require("../../assets/defense/bg/clouds/small5.webp"),
+    require("../../assets/defense/bg/clouds/small3.webp"),
+    require("../../assets/defense/bg/clouds/small6.webp"),
+    require("../../assets/defense/bg/clouds/small7.webp"),
+  ],
+  near: [
+    require("../../assets/defense/bg/clouds/big1.webp"),
+    require("../../assets/defense/bg/clouds/big5.webp"),
+    require("../../assets/defense/bg/clouds/big3.webp"),
+    require("../../assets/defense/bg/clouds/big2.webp"),
+    require("../../assets/defense/bg/clouds/big6.webp"),
+    require("../../assets/defense/bg/clouds/big4.webp"),
+  ],
+};
+
+// ── underground mine (cut by tools/process-mine.mjs) ──
+export const mineRoom: number = require("../../assets/defense/mine/room.webp");
+export const mineRock: number = require("../../assets/defense/mine/rock.webp");
+export const mineArt = {
+  cartStone: { src: require("../../assets/defense/mine/cart-stone.webp"), aspect: 189 / 186 },
+  cartGold: { src: require("../../assets/defense/mine/cart-gold.webp"), aspect: 188 / 184 },
+  cartCrystal: { src: require("../../assets/defense/mine/cart-crystal.webp"), aspect: 189 / 199 },
+  rail: { src: require("../../assets/defense/mine/rail.webp"), aspect: 238 / 114 },
+  barrier: { src: require("../../assets/defense/mine/barrier.webp"), aspect: 166 / 168 },
+  rocks: { src: require("../../assets/defense/mine/rocks.webp"), aspect: 164 / 121 },
+  oreGold: { src: require("../../assets/defense/mine/ore-gold.webp"), aspect: 149 / 160 },
+  oreBlue: { src: require("../../assets/defense/mine/ore-blue.webp"), aspect: 142 / 157 },
+  orePurple: { src: require("../../assets/defense/mine/ore-purple.webp"), aspect: 145 / 176 },
+  pickaxe: { src: require("../../assets/defense/mine/pickaxe.webp"), aspect: 161 / 162 },
+  crate: { src: require("../../assets/defense/mine/crate.webp"), aspect: 141 / 129 },
+  chest: { src: require("../../assets/defense/mine/chest.webp"), aspect: 123 / 139 },
+  barrel: { src: require("../../assets/defense/mine/barrel.webp"), aspect: 121 / 143 },
+  sack: { src: require("../../assets/defense/mine/sack.webp"), aspect: 141 / 133 },
+  lampPost: { src: require("../../assets/defense/mine/lamp-post.webp"), aspect: 159 / 217 },
+  lanterns: { src: require("../../assets/defense/mine/lanterns.webp"), aspect: 337 / 194 },
+  stalagmites: { src: require("../../assets/defense/mine/stalagmites.webp"), aspect: 335 / 208 },
+  banner: { src: require("../../assets/defense/mine/banner.webp"), aspect: 168 / 244 },
+  crystals: { src: require("../../assets/defense/mine/crystals.webp"), aspect: 117 / 141 },
+  entrance: { src: require("../../assets/defense/mine/entrance.webp"), aspect: 154 / 137 },
+} as const;
+export type MineArt = keyof typeof mineArt;
 
 // ── title screen background (1824x862, ~19:9 — matches the phone viewport exactly) ────
 export const titleBackground = require("../../assets/defense/bg/title.webp");
@@ -165,5 +219,8 @@ export function allImageSources(): number[] {
   Object.values(wallStages).forEach((list) => list?.forEach((src) => set.add(src)));
   Object.values(wallStageCovers).forEach((stages) => stages?.forEach((list) => list.forEach((src) => set.add(src))));
   Object.values(backgroundLayers).forEach((src) => src && set.add(src));
+  Object.values(cloudSprites).forEach((list) => list.forEach((src) => set.add(src)));
+  set.add(mineRoom).add(mineRock).add(minerSprite.src);
+  Object.values(mineArt).forEach((a) => set.add(a.src));
   return [...set];
 }
