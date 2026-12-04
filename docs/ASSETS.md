@@ -22,6 +22,7 @@ manifest에 이미지가 없는 부품은 렌더러가 코드로 그린 대체 �
 | `assets/defense/mine/*.webp` | 지하 광산: 방(room)·암반(rock)·입구와 광차·광석·소품. `node tools/process-mine.mjs <에셋 시트> assets/defense/mine` (macOS 14+, 배경 제거는 기기 내 Vision) | 사용자 제공 이미지 |
 | `assets/shared/guinea/guinea-explorer-hamster-idle-strip.webp` (광부) | 광부 기니 임시 그림. 곡괭이·불꽃은 코드로 그림 (`src/render/layers/mine.ts`) | 기니 키우기 공용 에셋 |
 | `assets/defense/monsters/{mushroom,boss-mushroom}-{idle,hit,die}-strip.webp` | 발이 땅에 닿도록 다시 자른 버섯. `node tools/ground-mob.mjs assets/defense/monsters <원본 스트립>...` | `assets/shared/monsters` 원본 가공 |
+| `assets/defense/monsters/` 나머지 | 추가 몬스터 10종 + 보스 7종 (160px 프레임, 발 위치 맞춤). `node tools/import-mob.mjs ../guinea/assets/sprites assets/defense/monsters <이름>...` | 기니 키우기 `assets/sprites` 가공 |
 | `assets/defense/bg/clouds/big1~6.webp`, `small1~7.webp` | 전투 배경 위를 흘러가는 구름 (가까운 층 6 + 먼 층 7). `node tools/process-clouds.mjs <시트> assets/defense/bg/clouds <접두어> [붙일 간격px]` (큰 구름 `big 4`, 작은 구름 `small`) | 사용자 제공 이미지 |
 | `assets/defense/bg/title.webp` | 타이틀 화면 전용 배경 (1824×862, ~19:9 — 폰 뷰포트 비율과 거의 일치) | 사용자 제공 이미지 |
 | `public/canvaskit.wasm` | 웹 Skia 런타임 (`npx setup-skia-web`) | @shopify/react-native-skia |

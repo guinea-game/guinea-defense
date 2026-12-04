@@ -232,7 +232,6 @@ function setKnightState(k: Knight, s: Knight["state"]) {
 }
 
 function stepKnights(w: World, dt: number) {
-  const reachLimit = w.layout.frontX + KNIGHT.leash;
   w.knights.forEach((k, index) => {
     k.stateTime += dt;
     k.hitFlash = Math.max(0, k.hitFlash - dt);
@@ -247,9 +246,10 @@ function stepKnights(w: World, dt: number) {
       }
       return;
     }
+    // Knights charge any ground monster on the field, however far out it is.
     let target: Monster | null = null;
     for (const m of w.monsters) {
-      if (!isAlive(m) || m.flying || m.x > reachLimit) continue;
+      if (!isAlive(m) || m.flying) continue;
       if (!target || m.x < target.x) target = m;
     }
     if (target) {

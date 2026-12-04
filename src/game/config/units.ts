@@ -58,7 +58,6 @@ export const KNIGHT = {
   interval: 0.8,
   speed: 80,
   reach: 34,
-  leash: 320,
   respawn: 7,
   summonCost: 50,
 };

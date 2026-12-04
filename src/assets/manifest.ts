@@ -42,6 +42,24 @@ export const monsterSprites: Record<MonsterKind, MonsterSheet> = {
   bossMushroom: mob(require("../../assets/defense/monsters/boss-mushroom-idle-strip.webp"), require("../../assets/defense/monsters/boss-mushroom-hit-strip.webp"), require("../../assets/defense/monsters/boss-mushroom-die-strip.webp")),
   bossSlime: mob(require("../../assets/shared/monsters/boss-slime-idle-strip.webp"), require("../../assets/shared/monsters/boss-slime-hit-strip.webp"), require("../../assets/shared/monsters/boss-slime-die-strip.webp"), 4, 5, 5),
   bossChick: mob(require("../../assets/shared/monsters/boss-chick-idle-strip.webp"), require("../../assets/shared/monsters/boss-chick-hit-strip.webp"), require("../../assets/shared/monsters/boss-chick-die-strip.webp")),
+  // brought over from 기니 키우기 (tools/import-mob.mjs)
+  mouse: mob(require("../../assets/defense/monsters/city-mouse-idle-strip.webp"), require("../../assets/defense/monsters/city-mouse-hit-strip.webp"), require("../../assets/defense/monsters/city-mouse-die-strip.webp")),
+  crow: mob(require("../../assets/defense/monsters/thief-crow-idle-strip.webp"), require("../../assets/defense/monsters/thief-crow-hit-strip.webp"), require("../../assets/defense/monsters/thief-crow-die-strip.webp")),
+  cactus: mob(require("../../assets/defense/monsters/cactus-idle-strip.webp"), require("../../assets/defense/monsters/cactus-hit-strip.webp"), require("../../assets/defense/monsters/cactus-die-strip.webp")),
+  snowRabbit: mob(require("../../assets/defense/monsters/snow-rabbit-idle-strip.webp"), require("../../assets/defense/monsters/snow-rabbit-hit-strip.webp"), require("../../assets/defense/monsters/snow-rabbit-die-strip.webp")),
+  ninjaFrog: mob(require("../../assets/defense/monsters/ninja-frog-idle-strip.webp"), require("../../assets/defense/monsters/ninja-frog-hit-strip.webp"), require("../../assets/defense/monsters/ninja-frog-die-strip.webp")),
+  pig: mob(require("../../assets/defense/monsters/pig-grunt-idle-strip.webp"), require("../../assets/defense/monsters/pig-grunt-hit-strip.webp"), require("../../assets/defense/monsters/pig-grunt-die-strip.webp")),
+  magpie: mob(require("../../assets/defense/monsters/magpie-persimmon-idle-strip.webp"), require("../../assets/defense/monsters/magpie-persimmon-hit-strip.webp"), require("../../assets/defense/monsters/magpie-persimmon-die-strip.webp")),
+  salamander: mob(require("../../assets/defense/monsters/lava-salamander-idle-strip.webp"), require("../../assets/defense/monsters/lava-salamander-hit-strip.webp"), require("../../assets/defense/monsters/lava-salamander-die-strip.webp")),
+  cauldron: mob(require("../../assets/defense/monsters/cauldron-idle-strip.webp"), require("../../assets/defense/monsters/cauldron-hit-strip.webp"), require("../../assets/defense/monsters/cauldron-die-strip.webp")),
+  shrineFox: mob(require("../../assets/defense/monsters/shrine-fox-idle-strip.webp"), require("../../assets/defense/monsters/shrine-fox-hit-strip.webp"), require("../../assets/defense/monsters/shrine-fox-die-strip.webp")),
+  bossFatCat: mob(require("../../assets/defense/monsters/boss-fatcat-idle-strip.webp"), require("../../assets/defense/monsters/boss-fatcat-hit-strip.webp"), require("../../assets/defense/monsters/boss-fatcat-die-strip.webp")),
+  bossKingCrab: mob(require("../../assets/defense/monsters/boss-kingcrab-idle-strip.webp"), require("../../assets/defense/monsters/boss-kingcrab-hit-strip.webp"), require("../../assets/defense/monsters/boss-kingcrab-die-strip.webp")),
+  bossPanda: mob(require("../../assets/defense/monsters/boss-bamboo-panda-idle-strip.webp"), require("../../assets/defense/monsters/boss-bamboo-panda-hit-strip.webp"), require("../../assets/defense/monsters/boss-bamboo-panda-die-strip.webp")),
+  bossIceGolem: mob(require("../../assets/defense/monsters/boss-ice-golem-idle-strip.webp"), require("../../assets/defense/monsters/boss-ice-golem-hit-strip.webp"), require("../../assets/defense/monsters/boss-ice-golem-die-strip.webp")),
+  bossPumpkin: mob(require("../../assets/defense/monsters/pumpkin-golem-boss-idle-strip.webp"), require("../../assets/defense/monsters/pumpkin-golem-boss-hit-strip.webp"), require("../../assets/defense/monsters/pumpkin-golem-boss-die-strip.webp")),
+  bossQueenBee: mob(require("../../assets/defense/monsters/queen-bee-idle-strip.webp"), require("../../assets/defense/monsters/queen-bee-hit-strip.webp"), require("../../assets/defense/monsters/queen-bee-die-strip.webp")),
+  bossDragon: mob(require("../../assets/defense/monsters/hungry-red-dragon-idle-strip.webp"), require("../../assets/defense/monsters/hungry-red-dragon-hit-strip.webp"), require("../../assets/defense/monsters/hungry-red-dragon-die-strip.webp")),
 };
 
 // ── defenders (generated with Higgsfield from the base guinea, faces right) ────

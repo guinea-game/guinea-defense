@@ -18,11 +18,28 @@ export type MonsterKind =
   | "chick"
   | "beetle"
   | "bee"
+  | "mouse"
+  | "crow"
+  | "cactus"
+  | "snowRabbit"
+  | "ninjaFrog"
+  | "pig"
+  | "magpie"
+  | "salamander"
+  | "cauldron"
+  | "shrineFox"
   | "bossPotato"
   | "bossCarrot"
   | "bossMushroom"
   | "bossSlime"
-  | "bossChick";
+  | "bossChick"
+  | "bossFatCat"
+  | "bossKingCrab"
+  | "bossPanda"
+  | "bossIceGolem"
+  | "bossPumpkin"
+  | "bossQueenBee"
+  | "bossDragon";
 
 /** Persistent wall growth. */
 export type WallProgress = {
